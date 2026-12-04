@@ -43,7 +43,42 @@ ADTNM evaluates management atop **four established DTN routing substrates** plus
 
 ---
 
-## 4. What ADTNM Adds: Conceptual Inspiration from RFC 9675 & RFC 7575
+## 4. Mental Model: What Happens When Two Nodes Meet (and Why It Works)
+
+To see *how* ADTNM works without memorizing class names first, picture two delivery vans **A** and **B** passing at a Helsinki intersection for `8 s`:
+
+```text
+  Van A (Buffer 88% full, 4 critical alerts) <=== 8 s radio link ===> Van B (Buffer 95% full, Battery 18%)
+
+  WITHOUT ADTNM (Stock Router):
+    Van A blasts 700 KB of bulk bundles into Van B.
+    -> Van B runs out of buffer and EVICTS critical alerts to make room for bulk.
+    -> Both vans burn 0.90 W radio TX energy; Van B hits 0% battery and freezes permanently (dead-node stranding).
+
+  WITH ADTNM (Layers 1 -> 3 Working Together):
+    Step 1 (Contact Up, t = 0 ms): A and B swap 16 B ContactBeacons + 4 B ACK IDs (57.6 uJ).
+      -> A already knows which bundles reached a sink (drops redundant copies instantly).
+      -> A sees B has SoC = 18% (< 20%) and Queue = 95%.
+    Step 2 (1.0 Hz Local Sensing): M2-Mob on A checks 15 local EDD signals (short 8 s contact + high queue).
+      -> Proposes conservative posture P1/P2 instead of unrestricted P4 spray.
+    Step 3 (Safety Shield S1-S4): Verifies posture preserves critical priority while cutting bulk waste.
+    Step 4 (Adapter Execution): Native router still chooses WHO gets critical alerts (6 copies, front of queue),
+      while Layer 2 blocks bulk TX into nearly-dead/full B -> saves Van A and Van B energy for real deliveries.
+```
+
+### Why Each Problem Needs Its Exact Mechanism
+
+| Everyday DTN Hazard | ADTNM Mechanism | Intuitive Explanation of *Why* It Functions |
+|---|---|---|
+| **Bulk floods evict urgent alerts** | Critical eviction lock + emergency reclamation (`Tier 1`) | Reserves survival space for `16–32 KB` critical telemetry by evicting `400–900 KB` bulk payloads first (`BufferEvicted = 0.0` across all `684` managed factorial runs). |
+| **Sending bulk into dying/full peers** | `16 B` `ContactBeacon` backpressure (`P0–P5`) | Spending `57.6 uJ` (`<= 0.070%` control energy) prevents megabytes of doomed `0.90 W` bulk TX, cutting data-TX energy **`-39.1%`** and doubling SnW survival (`+13.79` alive in 4-arm ablation). |
+| **Wasting airtime on `2–8 s` drive-bys** | Short-contact cap (`mobShortContactSec`) + dense-cluster cap | Brief radio encounters cannot finish large multi-copy transfers anyway; capping non-critical relays during fleeting or crowded bursts keeps links free for critical alerts (`+3.47` and `+2.26` alive). |
+| **Re-forwarding already-delivered bulk** | `4 B` delayed `ACK` LRU pruning (`512` IDs) | Nodes hear that a bundle already reached an `mgr` sink and delete stale carried replicas in RAM—freeing buffer and stopping phantom relays without flooding control packets. |
+| **Kalman scalar throttling (`KFCong`) drops alerts** | Class-aware priority + shield separation | Scalar queue throttling treats a `20 KB` emergency identical to a `800 KB` bulk video (`93.7–156.2` critical alerts evicted vs. `0.0` in ADTNM). |
+
+---
+
+## 5. What ADTNM Adds: Conceptual Inspiration from RFC 9675 & RFC 7575
 
 Rather than inventing a 5th routing heuristic, **ADTNM** borrows architectural separation from two IETF/IRTF standards:
 
@@ -54,7 +89,7 @@ Rather than inventing a 5th routing heuristic, **ADTNM** borrows architectural s
 
 ---
 
-## 5. How The ONE Simulator Works (and Our Option E1 Energy Extension)
+## 6. How The ONE Simulator Works (and Our Option E1 Energy Extension)
 
 **The ONE** (*Opportunistic Network Environment*) executes discrete simulation ticks (`Scenario.updateInterval = 0.5 s` across `endTime = 86,400 s` = `24 hours`):
 1. **Mobility Step:** Updates pedestrian, vehicle, and tram positions along Helsinki street maps (`ShortestPathMapBasedMovement` & `MapRouteMovement`).

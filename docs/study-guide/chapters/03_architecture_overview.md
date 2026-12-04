@@ -4,6 +4,20 @@
 
 ---
 
+## Why Three Layers Instead of Writing a Fifth Routing Protocol?
+
+Designing a brand-new bespoke DTN routing protocol confounds *path discovery* with *resource governance*—making it impossible to tell whether gains came from better next-hop prediction or better buffer/battery discipline. Keeping **Layer 1** adapters untouched beside **Layer 2** invariants and **Layer 3** policy lets ADTNM test all four classical substrates under identical rules, producing an explicit causal chain:
+
+```text
+  16 B Peer Health Card + Local Mobility Sensing (<= 0.070% Control Energy)
+     -> Vetoes doomed bulk relays into saturated (>=72-94%) or dying (<20% SoC) neighbors
+     -> Data-TX radio energy drops -39.1% (SnW) while un-ACKed critical evictions stay at 0.0
+     -> Surviving field nodes double (51.95 -> 106.37 / 120), preventing mid-run dead-node stranding
+     -> More carried bundles reach sinks (+20.57 pp critical on SnW; +62.49 pp critical on PRoPHETv2)
+```
+
+---
+
 ## 1. The Three-Layer System Stack (`Figure 01`)
 
 ADTNM separates *forwarding algorithm mechanics*, *safety/coordination primitives*, and *adaptive policy intent* cleanly across three architectural layers wired through [`DtnmaManagedRouter`](file:///n:/R&D/cog/ADTNM/src/routing/DtnmaManagedRouter.java):

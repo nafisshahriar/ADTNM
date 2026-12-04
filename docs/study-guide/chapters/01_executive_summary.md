@@ -4,13 +4,14 @@
 
 ---
 
-## 1. Architectural Identity & Core Thesis
+## 1. Architectural Identity, Contribution & Causal Intuition
 
-**ADTNM** (*Autonomic Delay/Disruption-Tolerant Network Management*) decouples *distributed resource governance* from *bundle forwarding heuristics* inside **The ONE** simulator. Conceptually inspired by **IETF RFC 9675** and **IRTF RFC 7575**, it introduces a **Three-Layer Architecture**:
+**ADTNM** (*Autonomic Delay/Disruption-Tolerant Network Management*) decouples *distributed resource governance* from *bundle forwarding heuristics* inside **The ONE** simulator without touching routing estimators (`trackDeliveryPreds = false`):
 
-- **Layer 1 — Thin Protocol Adapters (`DtnmaManagedRouter`):** Native DTN substrates (`SprayAndWait`, `ProphetV2`, `MaxProp`, `Epidemic`) keep their path selection untouched (`trackDeliveryPreds = false` in `EddTelemetrySampler`), while `Managed*Router` adapters intercept buffer admission, eviction, and bulk relay hooks.
-- **Layer 2 — ADTNM Management Engine (`DtnmaAgent` + `DtnmaSafetyShield`):** Combines critical eviction locks, emergency creation reclamation, critical-first scheduling, `4 B` delayed `ACK` pruning, `16 B` quantized contact beacons, `S1–S4` safety bitmasks, Option E1 physical energy accounting (`EnergyModel.java`, `3.6 uJ/B`), and 6-way mutually exclusive message-fate accounting (`Attempted = Delivered + SourceRejected + BufferEvicted + TTLExpired + InBufferAtEnd + OtherRemoved`).
-- **Layer 3 — Closed-Form Mobility Policy (`M2-Mob`):** Maps `15` local telemetry indicators onto `8` discrete intents (`P0–P7`) with `100%` traceable `ARI` audit records.
+- **Intuitive Problem & Contribution:** Opportunistic DTNs fail from two coupled traps—massive bulk payloads (`400–900 KB`) evicting small critical alerts (`16–32 KB`), and blind relaying exhausting batteries (`0.0 J` halts nodes and strands buffers). ADTNM keeps native forwarding math intact across **Three Layers** while separating *custody protection* (`Tier 1`) from *adaptive traffic/energy control* (`M2-Mob`):
+  1. **Layer 1 (`DtnmaManagedRouter`):** Wraps `SprayAndWait`, `ProphetV2`, `MaxProp`, and `Epidemic` cleanly.
+  2. **Layer 2 (`DtnmaAgent` + `DtnmaSafetyShield`):** Runs critical eviction locks, creation reclamation, `4 B` delayed-ACK pruning, `16 B` peer beacons (`57.6 uJ`), `S1–S4` safety bitmasks, Option E1 physical energy (`3.6 uJ/B`), and 6-way fate conservation (`Attempted = Delivered + SourceRejected + BufferEvicted + TTLExpired + InBufferAtEnd + OtherRemoved`).
+  3. **Layer 3 (`M2-Mob`):** Maps `15` local `EDD` features onto `P0–P7` intents (`100%` `ARI` traced), blocking futile bulk TX into congested/dying peers (`-39.1%` data-TX energy) so nodes stay alive twice as long instead of stranding alerts in dead buffers.
 
 ![ADTNM Three-Layer Autonomic Management Architecture](../figures/svg/fig01_architecture_overview.svg)
 

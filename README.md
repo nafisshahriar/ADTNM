@@ -8,13 +8,60 @@
 > [!NOTE] Work in Progress
 > **ADTNM** is an active **work-in-progress** research framework released under the **[MIT License](LICENSE)** by **S. M. Nafis Shahriar, Pulok Akibuzzaman, Nusrat Rahman Aurna, and Md Safin Rahman**.
 
-**ADTNM** (*Autonomic Delay/Disruption-Tolerant Network Management*) decouples *distributed resource and traffic management* from *bundle forwarding heuristics* inside **The ONE** simulator. Conceptually inspired by **IETF RFC 9675** (*DTN Management Architecture*, Nov 2024) and **IRTF RFC 7575** (*Autonomic Networking*, June 2015), its **Three-Layer Architecture** governs resource usage without modifying underlying forwarding estimators:
+**ADTNM** (*Autonomic Delay/Disruption-Tolerant Network Management*) decouples *distributed resource and traffic management* from *bundle forwarding heuristics* inside **The ONE** simulator. Conceptually inspired by **IETF RFC 9675** (*DTN Management Architecture*, Nov 2024) and **IRTF RFC 7575** (*Autonomic Networking*, June 2015), ADTNM acts like an independent resource "traffic controller" sitting on top of existing DTN routers so researchers do not have to reinvent or modify routing math.
+
+---
+
+## The Problem & Core Contribution
+
+In disconnected urban vehicular/pedestrian DTNs (`35 m` radios, `6–15 s` street contacts, `5–20 MB` buffers, `5.3–7.3 kJ` batteries), classical protocols (`Spray-and-Wait`, `PRoPHETv2`, `MaxProp`, `Epidemic`) fail for two coupled reasons:
+
+1. **Emergency Blindness:** Urgent fault telemetry (`16–32 KB`) shares the same buffer and queue as large bulk data (`400–900 KB`), so traffic spikes permanently evict critical alerts (`96–250` lost in 24 h stock runs).
+2. **Blind Battery Burn & Dead-Node Stranding:** Unthrottled forwarding keeps pumping bulk copies into already-congested or near-empty peers. Once a node hits `0.0 J`, The ONE halts it completely—trapping every remaining buffered bundle inside a dead node.
+
+**ADTNM's core contribution** is a **protocol-agnostic Three-Layer Autonomic Architecture** plus a **causal separation benchmark**:
+- **Separates Custody Protection from Traffic Control:** Static management (`Tier 1`) isolates and protects critical alerts without changing survival (`+0.00` nodes alive), cleanly separating *buffer protection* from *adaptive energy survival*.
+- **Adds Lightweight Local Mobility Coordination (`M2-Mob`):** Combines `16 B` peer health beacons, `1 Hz` local stress & contact-duration sensing, and deterministic `S1–S4` safety rules to double node survival on Spray-and-Wait (`51.95 -> 106.37 / 120`) without touching forwarding estimators.
+- **Audits Every Byte and Joule Honestly:** Enforces exact physical energy tracking (**Option E1**, `<= 0.000100 J` balance error) and mutually exclusive 6-way message-fate accounting (`0.0` unaccounted messages) across `1,862` runs.
+
+---
+
+## How ADTNM Functions: Architecture & Street Encounter Flow
+
+### Three-Layer Architecture
 
 1. **Layer 1 — Thin Protocol Adapters (`DtnmaManagedRouter`):** Existing DTN protocols (**Spray-and-Wait**, **PRoPHETv2**, **MaxProp**, and **Epidemic**) keep their native path selection untouched (`trackDeliveryPreds = false` in `EddTelemetrySampler`).
 2. **Layer 2 — ADTNM Management Core (`DtnmaAgent` & `DtnmaSafetyShield`):** Executes critical eviction locks, emergency creation reclamation, critical-first transfer priority, `4 B` delayed-ACK duplicate pruning, `16 B` quantized peer contact beacons, deterministic `S1–S4` safety bitmasking, Option E1 exact physical energy accounting (`EnergyModel.java`), and mutually exclusive 6-way message-fate accounting (`DtnmaMetricsReport.java`).
 3. **Layer 3 — Closed-Form Mobility-Aware Policy (`M2-Mob`):** Maps local `15`-feature telemetry (including queue drift, battery time-to-depletion, contact duration, and inter-contact time) onto discrete management intents (`P0–P7`) with `100%` traceable `ARI` audit records.
 
 ![ADTNM Layered Autonomic Management Architecture](docs/study-guide/figures/svg/fig01_architecture_overview.svg)
+
+### Step-by-Step: What Happens When Two Nodes Meet
+
+When Node `A` passes Node `B` on a city street, four tightly coupled mechanisms run before bulk bytes leave the radio:
+
+```text
+  [Contact Up: A <-> B]
+     |-> 1. Exchange 16 B ContactBeacon (SoC, queue fill, crit pressure, mode) + 4 B ACK receipts
+     |      -> Immediately prunes already-delivered copies & avoids sending into overloaded peers
+     |-> 2. Every 1.0 s, Layer 3 (M2-Mob) reads 15 local EDD stats (buffer drift, contact length, ICT, battery)
+     |      -> Selects coarse posture P0 (emergency hold) .. P5 (explore spray)
+     |-> 3. Deterministic Safety Shield (S1-S4) filters candidate postures
+     |      -> Guarantees P0 hold during critical bursts or <20% battery; never suppresses urgent alerts
+     |-> 4. Layer 1 Adapter translates P0-P5 into bulk limits while keeping Critical Alerts (L_crit = 6) priority-locked
+            -> Native router decides WHO gets the packet; ADTNM decides WHETHER bulk can spend buffer/battery
+```
+
+---
+
+## Why It Functions (Causal Intuition)
+
+Four empirical design choices explain why ADTNM improves both critical reliability and node longevity:
+
+- **Cheap `16 B` Health Signals Stop Expensive Bulk Waste:** Transmitting one `16 B` beacon costs `57.6 uJ` (`<= 0.070%` of total energy). Refusing doomed bulk transfers into congested (`peerQ >= 0.72..0.94`) or dying (`peerSoc < 0.20`) neighbors cuts total data-TX energy by **`-39.1%`**, keeping batteries alive twice as long so bundles reach sinks instead of dying stranded in buffers. Removing beacon peer backpressure alone drops **`13.79` alive nodes** and **`4.50 pp` bulk delivery** (`F3b`).
+- **Separate Critical Custody Beats Single-Class Congestion Filters:** Scalar Kalman congestion control (`KFCong`) throttles flow without separating priority queues or sharing neighbor health, so congested queues still evict `93.7–156.2` critical alerts. Locking un-ACKed critical copies (`0.0` evictions everywhere) lets both critical safety and adaptive throttling succeed together (`+48.37` alive, `+19.39 pp` critical delivery over `KFCong` on SnW).
+- **Mobility Features Capture Moving Congestion:** A stationary speed rule (`M2-SRL`) misses vehicles saturating in dense clusters; adding contact-duration capping and dense-cluster caps raises survival `+11.21` alive and bulk `+3.66 pp` over `M2-SRL`.
+- **Honest Physical Limits Are Surfaced, Not Hidden:** Unlike Spray-and-Wait, hop-threshold flooding in `MaxProp` still drains almost every node (`0.16–0.63 / 120` alive in 24 h)—demonstrating why ADTNM works best paired with copy-bounded substrates and clearly exposes substrate-level energy limits.
 
 ---
 

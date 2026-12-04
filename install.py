@@ -64,14 +64,15 @@ def validate_one_dir(one_dir: Path) -> bool:
     ]
     return all(p.is_file() for p in indicators)
 
-def patch_file(file_path: Path, old_str: str, new_str: str, description: str):
+def patch_file(file_path: Path, old_str: str, new_str: str, description: str, check_str: str = None):
     """Safely patches a target file, creating a .bak copy first."""
     if not file_path.is_file():
         log_error(f"Cannot patch missing file: {file_path}")
         return False
 
     content = file_path.read_text(encoding="utf-8")
-    if new_str in content:
+    marker = check_str if check_str is not None else new_str
+    if marker in content:
         log_info(f"{file_path.name} already has {description} - skipping patch.")
         return True
 
@@ -407,93 +408,99 @@ def main():
 
     # 2. Patch ActiveRouter.java, ProphetRouter.java, MaxPropRouter.java, and EnergyModel.java
     log_info("Patching base ONE classes for DTNMA compatibility...")
+    patch_results = []
     active_router = target_dir / "src" / "routing" / "ActiveRouter.java"
-    patch_file(
+    patch_results.append(patch_file(
         active_router,
         "private EnergyModel energy;",
         "protected EnergyModel energy;",
         "accessible EnergyModel field (private -> protected)"
-    )
-    patch_file(
+    ))
+    patch_results.append(patch_file(
         active_router,
         "\tpublic boolean hasEnergy() {\n\t\treturn this.energy == null || this.energy.getEnergy() > 0;\n\t}",
         "\tpublic boolean hasEnergy() {\n\t\treturn this.energy == null || this.energy.getEnergy() > 0;\n\t}\n\n\t/**\n\t * Returns the router's EnergyModel (or null if energy modeling is disabled).\n\t */\n\tpublic EnergyModel getEnergyModel() {\n\t\treturn this.energy;\n\t}",
         "getEnergyModel() accessor"
-    )
+    ))
 
     energy_model = target_dir / "src" / "routing" / "util" / "EnergyModel.java"
-    patch_file(
+    patch_results.append(patch_file(
         energy_model,
         "\tprivate ModuleCommunicationBus comBus;\n\tprivate static Random rng = null;",
         "\tprivate ModuleCommunicationBus comBus;\n\tprivate static Random rng = null;\n\n\t/** Initial energy captured at node instantiation */\n\tprivate double initialEnergyCaptured;\n\t/** Cumulative energy accumulators (J) */\n\tprivate double scanEnergySpent = 0.0;\n\tprivate double discoveryEnergySpent = 0.0;\n\tprivate double dataTxEnergySpent = 0.0;\n\tprivate double ctrlTxEnergySpent = 0.0;",
         "Option E1 physical energy accumulators"
-    )
-    patch_file(
+    ))
+    patch_results.append(patch_file(
         energy_model,
         "\tprotected EnergyModel(EnergyModel proto) {\n\t\tthis.initEnergy = proto.initEnergy;\n\t\tsetEnergy(this.initEnergy);\n\t\tthis.scanEnergy = proto.scanEnergy;\n\t\tthis.transmitEnergy = proto.transmitEnergy;\n\t\tthis.warmupTime  = proto.warmupTime;\n\t\tthis.scanResponseEnergy = proto.scanResponseEnergy;\n\t\tthis.comBus = null;\n\t\tthis.lastUpdate = 0;\n\t}",
         "\tprotected EnergyModel(EnergyModel proto) {\n\t\tthis.initEnergy = proto.initEnergy;\n\t\tsetEnergy(this.initEnergy);\n\t\tthis.initialEnergyCaptured = this.currentEnergy;\n\t\tthis.scanEnergy = proto.scanEnergy;\n\t\tthis.transmitEnergy = proto.transmitEnergy;\n\t\tthis.warmupTime  = proto.warmupTime;\n\t\tthis.scanResponseEnergy = proto.scanResponseEnergy;\n\t\tthis.comBus = null;\n\t\tthis.lastUpdate = 0;\n\t\tthis.scanEnergySpent = 0.0;\n\t\tthis.discoveryEnergySpent = 0.0;\n\t\tthis.dataTxEnergySpent = 0.0;\n\t\tthis.ctrlTxEnergySpent = 0.0;\n\t}",
         "Option E1 copy constructor initialization"
-    )
-    patch_file(
+    ))
+    patch_results.append(patch_file(
         energy_model,
-        "\tprotected void reduceEnergy(double amount) {\n\t\tif (SimClock.getTime() < this.warmupTime) {\n\t\t\treturn;\n\t\t}\n\n\t\tif (comBus == null) {\n\t\t\treturn; /* model not initialized (via update) yet */\n\t\t}\n\n\t\tif (amount >= this.currentEnergy) {\n\t\t\tcomBus.updateProperty(ENERGY_VALUE_ID, 0.0);\n\t\t} else {\n\t\t\tcomBus.updateDouble(ENERGY_VALUE_ID, -amount);\n\t\t}\n\t}\n\n\t/**\n\t * Reduces the energy reserve for the amount that is used when another\n\t * host connects (does device discovery)\n\t */\n\tpublic void reduceDiscoveryEnergy() {\n\t\treduceEnergy(this.scanResponseEnergy);\n\t}",
+        "\tprotected void reduceEnergy(double amount) {\n\t\tif (SimClock.getTime() < this.warmupTime) {\n\t\t\treturn;\n\t\t}\n\n\t\tif (comBus == null) {\n\t\t\treturn; /* model not initialized (via update) yet */\n\t\t}\n\n\t\tif (amount >= this.currentEnergy) {\n\t\t\tcomBus.updateProperty(ENERGY_VALUE_ID, 0.0);\n\t\t} else {\n\t\t\tcomBus.updateDouble(ENERGY_VALUE_ID, -amount);\n\t\t}\n\n\t}\n\n\t/**\n\t * Reduces the energy reserve for the amount that is used when another\n\t * host connects (does device discovery)\n\t */\n\tpublic void reduceDiscoveryEnergy() {\n\t\treduceEnergy(this.scanResponseEnergy);\n\t}",
         "\tprotected void reduceEnergy(double amount) {\n\t\treduceEnergyActual(amount);\n\t}\n\n\t/**\n\t * Reduces energy and returns the actual positive energy deducted.\n\t */\n\tprotected double reduceEnergyActual(double amount) {\n\t\tif (SimClock.getTime() < this.warmupTime) {\n\t\t\treturn 0.0;\n\t\t}\n\n\t\tif (comBus == null || amount <= 0.0) {\n\t\t\treturn 0.0; /* model not initialized (via update) yet */\n\t\t}\n\n\t\tdouble actual = Math.min(amount, Math.max(0.0, this.currentEnergy));\n\t\tif (amount >= this.currentEnergy) {\n\t\t\tcomBus.updateProperty(ENERGY_VALUE_ID, 0.0);\n\t\t} else {\n\t\t\tcomBus.updateDouble(ENERGY_VALUE_ID, -amount);\n\t\t}\n\t\treturn actual;\n\t}\n\n\t/**\n\t * Reduces energy for management/control plane wire transmission (beacons/ACKs).\n\t */\n\tpublic double reduceControlEnergy(double amount) {\n\t\tdouble actual = reduceEnergyActual(amount);\n\t\tthis.ctrlTxEnergySpent += actual;\n\t\treturn actual;\n\t}\n\n\tpublic double getTransmitEnergy() {\n\t\treturn this.transmitEnergy;\n\t}\n\n\tpublic double getInitialEnergy() {\n\t\treturn this.initialEnergyCaptured;\n\t}\n\n\tpublic double getScanEnergySpent() {\n\t\treturn this.scanEnergySpent;\n\t}\n\n\tpublic double getDiscoveryEnergySpent() {\n\t\treturn this.discoveryEnergySpent;\n\t}\n\n\tpublic double getDataTxEnergySpent() {\n\t\treturn this.dataTxEnergySpent;\n\t}\n\n\tpublic double getCtrlTxEnergySpent() {\n\t\treturn this.ctrlTxEnergySpent;\n\t}\n\n\t/**\n\t * Reduces the energy reserve for the amount that is used when another\n\t * host connects (does device discovery)\n\t */\n\tpublic void reduceDiscoveryEnergy() {\n\t\tthis.discoveryEnergySpent += reduceEnergyActual(this.scanResponseEnergy);\n\t}",
-        "Option E1 control energy debit and getters"
-    )
-    patch_file(
+        "Option E1 control energy debit and getters",
+        check_str="public double reduceControlEnergy(double amount)"
+    ))
+    patch_results.append(patch_file(
         energy_model,
         "\t\tif (simTime > this.lastUpdate && iface.isTransferring()) {\n\t\t\t/* sending or receiving data */\n\t\t\treduceEnergy(delta * this.transmitEnergy);\n\t\t}\n\t\tthis.lastUpdate = simTime;\n\n\t\tif (iface.isScanning()) {\n\t\t\t/* scanning at this update round */\n\t\t\tif (iface.getTransmitRange() > 0) {\n\t\t\t\tif (delta < 1) {\n\t\t\t\t\treduceEnergy(this.scanEnergy * delta);\n\t\t\t\t} else {\n\t\t\t\t\treduceEnergy(this.scanEnergy);\n\t\t\t\t}\n\t\t\t}\n\t\t}",
         "\t\tif (simTime > this.lastUpdate && iface.isTransferring()) {\n\t\t\t/* sending or receiving data */\n\t\t\tthis.dataTxEnergySpent += reduceEnergyActual(delta * this.transmitEnergy);\n\t\t}\n\t\tthis.lastUpdate = simTime;\n\n\t\tif (iface.isScanning()) {\n\t\t\t/* scanning at this update round */\n\t\t\tif (iface.getTransmitRange() > 0) {\n\t\t\t\tif (delta < 1) {\n\t\t\t\t\tthis.scanEnergySpent += reduceEnergyActual(this.scanEnergy * delta);\n\t\t\t\t} else {\n\t\t\t\t\tthis.scanEnergySpent += reduceEnergyActual(this.scanEnergy);\n\t\t\t\t}\n\t\t\t}\n\t\t}",
         "Option E1 scan and data-TX energy accumulators"
-    )
+    ))
 
     prophet_router = target_dir / "src" / "routing" / "ProphetRouter.java"
-    patch_file(
+    patch_results.append(patch_file(
         prophet_router,
         "private Map<DTNHost, Double> getDeliveryPreds()",
         "public Map<DTNHost, Double> getDeliveryPreds()",
         "accessible delivery predictions (private -> public)"
-    )
+    ))
 
     prophet_v2 = target_dir / "src" / "routing" / "ProphetV2Router.java"
-    patch_file(
+    patch_results.append(patch_file(
         prophet_v2,
         "private Tuple<Message, Connection> tryOtherMessages()",
         "protected Tuple<Message, Connection> tryOtherMessages()",
         "subclass-overridable tryOtherMessages (private -> protected)"
-    )
+    ))
 
     maxprop_router = target_dir / "src" / "routing" / "MaxPropRouter.java"
-    patch_file(
+    patch_results.append(patch_file(
         maxprop_router,
         "private Set<String> ackedMessageIds;",
         "protected Set<String> ackedMessageIds;",
         "subclass-accessible ackedMessageIds (private -> protected)"
-    )
-    patch_file(
+    ))
+    patch_results.append(patch_file(
         maxprop_router,
         "private Map<DTNHost, Set<String>> sentMessages;",
         "protected Map<DTNHost, Set<String>> sentMessages;",
         "subclass-accessible sentMessages (private -> protected)"
-    )
-    patch_file(
+    ))
+    patch_results.append(patch_file(
         maxprop_router,
         "private Tuple<Message, Connection> tryOtherMessages()",
         "protected Tuple<Message, Connection> tryOtherMessages()",
         "subclass-overridable tryOtherMessages (private -> protected)"
-    )
-    patch_file(
+    ))
+    patch_results.append(patch_file(
         maxprop_router,
         "private class MaxPropComparator implements Comparator<Message>",
         "protected class MaxPropComparator implements Comparator<Message>",
         "subclass-accessible MaxPropComparator (private -> protected)"
-    )
-    patch_file(
+    ))
+    patch_results.append(patch_file(
         maxprop_router,
         "private class MaxPropTupleComparator",
         "protected class MaxPropTupleComparator",
         "subclass-accessible MaxPropTupleComparator (private -> protected)"
-    )
+    ))
+
+    if not all(patch_results):
+        log_error("One or more required base-class patches failed to apply.")
+        sys.exit(1)
 
     # 3. Deploy Scenarios & Rules
     log_info("Deploying scenario configurations and declarative rules...")
@@ -520,9 +527,12 @@ def main():
     if not args.no_compile:
         comp_ok = compile_one(target_dir)
         if not comp_ok:
-            log_warn("Compilation encountered issues. Please review error output above.")
+            log_error("Compilation failed. Exiting with status 1.")
+            sys.exit(1)
         elif args.smoke_test:
-            run_smoke_test(target_dir)
+            if not run_smoke_test(target_dir):
+                log_error("Smoke test failed. Exiting with status 1.")
+                sys.exit(1)
 
     print("\n" + "=" * 72)
     print("  INSTALLATION COMPLETE!")

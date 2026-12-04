@@ -4,6 +4,11 @@
 
 **ADTNM** (*Autonomic Delay/Disruption-Tolerant Network Management*) is a **three-layer architectural management framework** for delay/disruption-tolerant networks (DTNs). Inspired by **IETF RFC 9675** (*Delay-Tolerant Networking Management Architecture*, Birrane et al., Nov 2024) and **IRTF RFC 7575** (*Autonomic Networking*, Behringer et al., June 2015), ADTNM decouples *distributed resource and traffic management* from *bundle forwarding heuristics*. Classical protocols (**Spray-and-Wait**, **PRoPHETv2**, **MaxProp**, **Epidemic**) run unchanged as **managed substrates** via lightweight composition adapters (`DtnmaManagedRouter`), governed by a shared local `DtnmaAgent` engine combining **15 Externally Defined Data (`EDD`)** telemetry indicators, closed-form **Mobility-Aware Distributed Resource Coordination (`M2-Mob`)**, declarative **State-Based Rules (`SRL`)**, discrete **`P0–P7` management intent profiles**, deterministic **Safety Shield (`S1–S4`)** bitmasks, `16 B` peer contact beacons, `4 B` delayed `ACK` pruning, Option E1 physical energy accounting, and `100%` traceable **Application Resource Identifier (`ARI`)** audit trails.
 
+> **In 60 Seconds — Contribution, How It Functions, and Why It Functions:**
+> - **Contribution:** Separates *what forwards a bundle* (native DTN routing) from *whether a node has buffer/battery headroom to accept or relay bulk load*, and causally proves buffer custody protection (`Tier 1`) vs. battery-saving peer coordination (`M2-Mob`).
+> - **How it functions:** Every contact exchanges a `16 B` health beacon and `4 B` delivery ACKs (`57.6 uJ` overhead), every `1.0 s` local `M2-Mob` telemetry picks an intent `P0–P5`, Safety Shield `S1–S4` vetoes unsafe bulk transmission, and adapters lock critical alerts (`0.0` evictions) while throttling non-essential bulk copies.
+> - **Why it functions:** Blocking doomed bulk transmissions into full or dying peers cuts radio TX energy **`-39.1%`**, doubling living field nodes on Spray-and-Wait (`51.95 -> 106.37 / 120`) so bundles are delivered instead of left stranded in dead-node buffers.
+
 ---
 
 ## Choose Your Reading Path
