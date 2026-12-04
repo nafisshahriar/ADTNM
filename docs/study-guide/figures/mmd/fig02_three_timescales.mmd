@@ -1,7 +1,7 @@
 sequenceDiagram
-  participant Fast as Fast Protection (0.1s-0.5s Tick)
-  participant Local as Local Coordinator (1.0s Eval)
-  participant Remote as Remote Manager (min-hr)
-  Fast->>Fast: checkReceiving / ACK-first critical-safe eviction / ingressMode
-  Local->>Fast: Sample 15 EDDs -> M2-Mob or SRL -> Safety Shield S1..S4
-  Remote-->>Local: Delayed CTRL_UPDATE_ Overlay (PRIO 110)
+  participant Fast as Fast Protection (0.5 s Tick)
+  participant Local as Local M2-Mob Coordinator (1.0 s Eval)
+  participant Overlay as Optional Remote Overlay (Disabled in suite24h)
+  Fast->>Fast: checkReceiving reserve / ACK-first safe eviction / ingressMode
+  Local->>Fast: Sample 15 EDDs -> M2-Mob / SRL -> Safety Shield S1..S4
+  Overlay-->>Local: Optional CTRL_UPDATE_ PRIO 110 (downlink_created = 0 in 24h)

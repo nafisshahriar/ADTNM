@@ -27,8 +27,8 @@ GUIDE_DIR = SCRIPT_DIR.parent
 ADTNM_ROOT = GUIDE_DIR.parent.parent
 DATA_DIR = GUIDE_DIR / "data"
 
-DOC_DATE = "2026-11-28"
-CAMPAIGN_ID = "mobility_suite_1216_plus_sensitivity_176"
+DOC_DATE = "2026-12-04"
+CAMPAIGN_ID = "suite24h_1862_runs_202_tests"
 
 
 def run_git(args: List[str]) -> str:

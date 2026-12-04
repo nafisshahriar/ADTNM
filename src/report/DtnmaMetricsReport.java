@@ -20,12 +20,14 @@ import java.util.Map;
 import java.util.Set;
 
 import core.Connection;
+import core.ConnectionListener;
 import core.DTNHost;
 import core.Message;
 import core.MessageListener;
 import core.Settings;
 import core.SimScenario;
 import core.UpdateListener;
+import routing.ActiveRouter;
 import routing.DtnmaAgent;
 import routing.DtnmaConfig;
 import routing.DtnmaManagedRouter;
@@ -34,7 +36,7 @@ import routing.DtnmaRouter;
 import routing.DtnmaSafetyShield;
 import routing.util.EnergyModel;
 
-public class DtnmaMetricsReport extends Report implements MessageListener, UpdateListener {
+public class DtnmaMetricsReport extends Report implements MessageListener, UpdateListener, ConnectionListener {
 
     private static final double FAULT_ONSET_SEC = 7200.0;
     private static final double FAULT_END_SEC = 14400.0;
@@ -47,11 +49,63 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         int eventMask = 0;
         boolean delivered = false;
         double delivTime = -1.0;
+        boolean everBufferEvicted = false;
+        boolean everTtlExpired = false;
+        boolean lastDropWasTtl = false;
 
         MsgLifecycleRecord(double createTime, boolean isCrit, boolean isCtrl) {
             this.createTime = createTime;
             this.isCrit = isCrit;
             this.isCtrl = isCtrl;
+        }
+    }
+
+    private static final class HostContactTracker {
+        final Map<Integer, Double> activeStarts = new HashMap<Integer, Double>();
+        double lastAnyContactTime = 0.0;
+        double ewmaIct = 60.0;
+        boolean hadIctGap = false;
+        double ewmaDur = 20.0;
+        boolean hadDur = false;
+        long totalContacts = 0L;
+
+        void recordConnect(int peerAddr, double now) {
+            boolean wasDisconnected = this.activeStarts.isEmpty();
+            if (!this.activeStarts.containsKey(peerAddr)) {
+                this.activeStarts.put(peerAddr, now);
+                this.totalContacts++;
+            }
+            if (wasDisconnected && this.lastAnyContactTime > 0.0 && (now - this.lastAnyContactTime) > 0.5) {
+                double rawIct = now - this.lastAnyContactTime;
+                if (!this.hadIctGap) {
+                    this.ewmaIct = rawIct;
+                    this.hadIctGap = true;
+                } else {
+                    this.ewmaIct = 0.30 * rawIct + 0.70 * this.ewmaIct;
+                }
+            }
+            this.lastAnyContactTime = now;
+        }
+
+        void recordDisconnect(int peerAddr, double now) {
+            Double started = this.activeStarts.remove(peerAddr);
+            if (started != null) {
+                double dur = Math.max(0.5, now - started.doubleValue());
+                if (!this.hadDur) {
+                    this.ewmaDur = dur;
+                    this.hadDur = true;
+                } else {
+                    this.ewmaDur = 0.30 * dur + 0.70 * this.ewmaDur;
+                }
+            }
+            this.lastAnyContactTime = now;
+        }
+
+        double getEffectiveIct(double now) {
+            if (this.activeStarts.isEmpty() && this.lastAnyContactTime > 0.0) {
+                return Math.max(this.ewmaIct, now - this.lastAnyContactTime);
+            }
+            return this.ewmaIct;
         }
     }
 
@@ -116,6 +170,14 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
     private Map<String, MsgLifecycleRecord> msgRecords = new HashMap<String, MsgLifecycleRecord>();
     private List<Double> criticalLatencies = new ArrayList<Double>();
     private List<Double> bulkLatencies = new ArrayList<Double>();
+    private List<Double> overallLatencies = new ArrayList<Double>();
+    private List<Double> criticalBufferTimes = new ArrayList<Double>();
+    private List<Double> bulkBufferTimes = new ArrayList<Double>();
+    private List<Double> overallBufferTimes = new ArrayList<Double>();
+    private Map<Integer, HostContactTracker> contactTrackers = new HashMap<Integer, HostContactTracker>();
+    private double fieldBufOccSum = 0.0;
+    private long fieldBufOccSamples = 0L;
+    private double maxBufferOccupancyAll = 0.0;
 
     // Manager-Agent Age of Information (AoI) Tracking
     private Set<Integer> uplinkSourceHosts = new HashSet<Integer>();
@@ -190,6 +252,19 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         else this.criticalLatencies.clear();
         if (this.bulkLatencies == null) this.bulkLatencies = new ArrayList<Double>();
         else this.bulkLatencies.clear();
+        if (this.overallLatencies == null) this.overallLatencies = new ArrayList<Double>();
+        else this.overallLatencies.clear();
+        if (this.criticalBufferTimes == null) this.criticalBufferTimes = new ArrayList<Double>();
+        else this.criticalBufferTimes.clear();
+        if (this.bulkBufferTimes == null) this.bulkBufferTimes = new ArrayList<Double>();
+        else this.bulkBufferTimes.clear();
+        if (this.overallBufferTimes == null) this.overallBufferTimes = new ArrayList<Double>();
+        else this.overallBufferTimes.clear();
+        if (this.contactTrackers == null) this.contactTrackers = new HashMap<Integer, HostContactTracker>();
+        else this.contactTrackers.clear();
+        this.fieldBufOccSum = 0.0;
+        this.fieldBufOccSamples = 0L;
+        this.maxBufferOccupancyAll = 0.0;
 
         if (this.uplinkSourceHosts == null) this.uplinkSourceHosts = new HashSet<Integer>();
         else this.uplinkSourceHosts.clear();
@@ -277,7 +352,25 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         if (h.getRouter() instanceof DtnmaManagedRouter) {
             return ((DtnmaManagedRouter) h.getRouter()).getBufferOccupancyRatio();
         }
-        return Math.max(0.0, h.getBufferOccupancy() / 100.0);
+        long bSize = h.getRouter().getBufferSize();
+        if (bSize <= 0 || bSize == Integer.MAX_VALUE) {
+            return 0.0;
+        }
+        return Math.max(0.0, (double) (bSize - h.getRouter().getFreeBufferSize()) / bSize);
+    }
+
+    private boolean isFieldHost(DTNHost h) {
+        if (h == null) return false;
+        if (h.toString().startsWith("mgr")) return false;
+        if (h.getRouter() instanceof ActiveRouter) {
+            EnergyModel em = ((ActiveRouter) h.getRouter()).getEnergyModel();
+            if (em != null) {
+                double initE = em.getInitialEnergy();
+                return initE > 0.0 && initE < 100000.0;
+            }
+        }
+        Double initE = (this.initialEnergyByHost != null) ? this.initialEnergyByHost.get(h.getAddress()) : null;
+        return initE == null || initE < 100000.0;
     }
 
     private double getHostEnergySoc(DTNHost h) {
@@ -498,6 +591,14 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
                     }
                 }
             }
+            if (isAlive && isFieldHost(h)) {
+                double qNow = getHostQueueRatio(h);
+                this.fieldBufOccSum += qNow;
+                this.fieldBufOccSamples++;
+                if (qNow > this.maxBufferOccupancyAll) {
+                    this.maxBufferOccupancyAll = qNow;
+                }
+            }
         }
 
         // 1 Hz Per-Event Control-Timing Sampling (coverage, stale throttle, censored reaction)
@@ -619,6 +720,7 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
                 bulkDelivered++;
                 this.bulkLatencies.add(lat);
             }
+            this.overallLatencies.add(lat);
 
             if (DtnmaRouter.isDownlinkControlMessage(m) && to != null) {
                 downlinkDelivered++;
@@ -642,22 +744,39 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         if (isWarmupID(m.getId())) {
             return;
         }
+        double now = getSimTime();
+        boolean isCrit = DtnmaRouter.isCriticalMessage(m);
+        double resTime = Math.max(0.0, now - m.getReceiveTime());
+        this.overallBufferTimes.add(resTime);
+        if (isCrit) {
+            this.criticalBufferTimes.add(resTime);
+        } else {
+            this.bulkBufferTimes.add(resTime);
+        }
+
         if (dropped) {
-            double now = getSimTime();
-            boolean isCrit = DtnmaRouter.isCriticalMessage(m);
             boolean isTtlExpired = (m.getTtl() <= 0);
             boolean ackedAtHost = isCrit && !isTtlExpired && isHostKnownAcked(where, m);
             MsgLifecycleRecord rec = this.msgRecords.get(m.getId());
-            if (rec != null && !rec.isCtrl && rec.eventMask != 0) {
-                for (EventWindowState w : this.eventWindows) {
-                    if ((rec.eventMask & w.bit) != 0 && now >= w.tStart && now <= w.tEnd + w.horizon) {
-                        if (isCrit) {
-                            if (isTtlExpired) w.critTtlIds.add(m.getId());
-                            else if (ackedAtHost) w.critEvictedAckedIds.add(m.getId());
-                            else w.critEvictedIds.add(m.getId());
-                        } else {
-                            if (isTtlExpired) w.bulkTtlIds.add(m.getId());
-                            else w.bulkEvictedIds.add(m.getId());
+            if (rec != null) {
+                if (isTtlExpired) {
+                    rec.everTtlExpired = true;
+                    rec.lastDropWasTtl = true;
+                } else if (!ackedAtHost) {
+                    rec.everBufferEvicted = true;
+                    rec.lastDropWasTtl = false;
+                }
+                if (!rec.isCtrl && rec.eventMask != 0) {
+                    for (EventWindowState w : this.eventWindows) {
+                        if ((rec.eventMask & w.bit) != 0 && now >= w.tStart && now <= w.tEnd + w.horizon) {
+                            if (isCrit) {
+                                if (isTtlExpired) w.critTtlIds.add(m.getId());
+                                else if (ackedAtHost) w.critEvictedAckedIds.add(m.getId());
+                                else w.critEvictedIds.add(m.getId());
+                            } else {
+                                if (isTtlExpired) w.bulkTtlIds.add(m.getId());
+                                else w.bulkEvictedIds.add(m.getId());
+                            }
                         }
                     }
                 }
@@ -675,6 +794,36 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
                 if (isTtlExpired) bulkTtlExpired++;
                 else bulkBufferDropped++;
             }
+        }
+    }
+
+    @Override
+    public void hostsConnected(DTNHost host1, DTNHost host2) {
+        if (isWarmup() || host1 == null || host2 == null) {
+            return;
+        }
+        double now = getSimTime();
+        this.contactTrackers
+                .computeIfAbsent(host1.getAddress(), k -> new HostContactTracker())
+                .recordConnect(host2.getAddress(), now);
+        this.contactTrackers
+                .computeIfAbsent(host2.getAddress(), k -> new HostContactTracker())
+                .recordConnect(host1.getAddress(), now);
+    }
+
+    @Override
+    public void hostsDisconnected(DTNHost host1, DTNHost host2) {
+        if (isWarmup() || host1 == null || host2 == null) {
+            return;
+        }
+        double now = getSimTime();
+        HostContactTracker t1 = this.contactTrackers.get(host1.getAddress());
+        if (t1 != null) {
+            t1.recordDisconnect(host2.getAddress(), now);
+        }
+        HostContactTracker t2 = this.contactTrackers.get(host2.getAddress());
+        if (t2 != null) {
+            t2.recordDisconnect(host1.getAddress(), now);
         }
     }
 
@@ -699,6 +848,19 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         return sorted.get(idx);
     }
 
+    private static double computeCpuHistPercentile(long[] bins, long total, double pct) {
+        if (bins == null || total <= 0L) return 0.0;
+        long target = Math.max(1L, (long) Math.ceil(pct * total));
+        long cum = 0L;
+        for (int i = 0; i < bins.length; i++) {
+            cum += bins[i];
+            if (cum >= target) {
+                return DtnmaAgent.cpuHistBinUpperUs(i);
+            }
+        }
+        return DtnmaAgent.cpuHistBinUpperUs(bins.length - 1);
+    }
+
     private double computeCohortDelivery(double tStart, double tEnd, boolean criticalOnly, double maxHorizonSec) {
         int tot = 0;
         int del = 0;
@@ -719,12 +881,16 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         long shieldDecisionsTotal = 0;
         long shieldInterventionsTotal = 0;
 
+        long beaconExchanges = 0;
         long beaconOverheadBytes = 0;
         long ackExchanges = 0;
         long ackOverheadBytes = 0;
+        long profileSwitchesTotal = 0;
+        double activeManagedSecSum = 0.0;
 
         long cpuNanosTotal = 0;
         long cpuDecisionsTotal = 0;
+        long[] mergedCpuHist = new long[DtnmaAgent.CPU_HIST_TOTAL_BINS];
         long agentStateBytesSum = 0L;
         double contactDurSum = 0.0;
         double ictSum = 0.0;
@@ -742,14 +908,38 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         long[] profileCounts = new long[DtnmaPolicyProfile.NUM_ACTIONS];
         long totalProfileExecs = 0;
 
+        int fieldNodesTotal = 0;
+        int fieldAliveEnd = 0;
+        int fieldDepletedCount = 0;
+        boolean hasFieldEnergyModels = false;
+        double fieldEnergyInitTotalJ = 0.0;
+        double fieldEnergyEndTotalJ = 0.0;
+        double scanEnergyJ = 0.0;
+        double discoveryEnergyJ = 0.0;
+        double dataTxEnergyJ = 0.0;
+        double ctrlEnergyJ = 0.0;
+        List<Double> fieldSocList = new ArrayList<Double>();
+
+        Set<String> inBufferAtEndIds = new HashSet<String>();
         Set<Integer> aliveHostIds = new HashSet<Integer>();
         int aliveDtnmaAgents = 0;
         int adoptedDtnmaAgents = 0;
         int expectedCtrlVer = (this.waveStartTime != null) ? this.waveStartTime.size() : 0;
 
+        double simTime = getSimTime();
+        double allIctSum = 0.0;
+        double allDurSum = 0.0;
+        double allEncRateSum = 0.0;
+        int allContactFieldHosts = 0;
+
         List<DTNHost> hosts = SimScenario.getInstance().getHosts();
         if (hosts != null) {
             for (DTNHost h : hosts) {
+                if (h.getRouter() != null) {
+                    for (Message bm : h.getRouter().getMessageCollection()) {
+                        inBufferAtEndIds.add(bm.getId());
+                    }
+                }
                 Object eObjCheck = h.getComBus().getProperty(EnergyModel.ENERGY_VALUE_ID);
                 boolean isHostAlive = !(eObjCheck instanceof Double) || ((Double) eObjCheck) > 1e-9;
                 if (isHostAlive) {
@@ -768,11 +958,20 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
                         criticalCreationRejected += r.getCriticalCreationRejected();
                         bulkCreationRejected += r.getBulkCreationRejected();
                         localCreationRejected += r.getLocalCreationRejected();
+                        beaconExchanges += r.getBeaconExchanges();
                         beaconOverheadBytes += r.getBeaconOverheadBytes();
                         ackExchanges += r.getAckExchanges();
                         ackOverheadBytes += r.getAckOverheadBytes();
+                        profileSwitchesTotal += r.getProfileSwitches();
+                        activeManagedSecSum += r.getActiveManagedSeconds();
                         cpuNanosTotal += r.getDecisionCpuNanosTotal();
                         cpuDecisionsTotal += r.getDecisionCpuCount();
+                        long[] hBins = r.getCpuHistBins();
+                        if (hBins != null) {
+                            for (int bi = 0; bi < mergedCpuHist.length && bi < hBins.length; bi++) {
+                                mergedCpuHist[bi] += hBins[bi];
+                            }
+                        }
                         agentStateBytesSum += r.estimateAgentStateBytes();
                         if (r.getEddSampler() != null) {
                             contactDurSum += r.getEddSampler().getContactDurationMeanSec();
@@ -822,6 +1021,42 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
                         }
                     }
                     allEnergySocSum += soc;
+
+                    if (isFieldHost(h)) {
+                        fieldNodesTotal++;
+                        if (curE > 1e-9) fieldAliveEnd++;
+                        else fieldDepletedCount++;
+                        fieldSocList.add(soc);
+                        if (h.getRouter() instanceof ActiveRouter) {
+                            EnergyModel em = ((ActiveRouter) h.getRouter()).getEnergyModel();
+                            if (em != null) {
+                                hasFieldEnergyModels = true;
+                                fieldEnergyInitTotalJ += em.getInitialEnergy();
+                                fieldEnergyEndTotalJ += curE;
+                                scanEnergyJ += em.getScanEnergySpent();
+                                discoveryEnergyJ += em.getDiscoveryEnergySpent();
+                                dataTxEnergyJ += em.getDataTxEnergySpent();
+                                ctrlEnergyJ += em.getCtrlTxEnergySpent();
+                            }
+                        }
+                    }
+                } else if (isFieldHost(h)) {
+                    fieldNodesTotal++;
+                    fieldAliveEnd++;
+                }
+
+                if (isFieldHost(h)) {
+                    HostContactTracker tr = this.contactTrackers.get(h.getAddress());
+                    if (tr != null) {
+                        allIctSum += tr.getEffectiveIct(simTime);
+                        allDurSum += tr.ewmaDur;
+                        double simMin = Math.max(1e-6, simTime / 60.0);
+                        allEncRateSum += (tr.totalContacts / simMin);
+                    } else {
+                        allIctSum += 60.0;
+                        allDurSum += 20.0;
+                    }
+                    allContactFieldHosts++;
                 }
             }
         }
@@ -833,12 +1068,90 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
             }
         }
 
-        double simTime = getSimTime();
+        // Strict mutually-exclusive unique message fate partition (A)
+        int critDelivUnique = 0;
+        int critUndelivInBufUnique = 0;
+        int critLostEvictedUnique = 0;
+        int critLostTtlUnique = 0;
+        int critLostOtherUnique = 0;
+
+        int uplinkCritCreated = 0;
+        int uplinkCritDelivUnique = 0;
+        int uplinkCritUndelivInBufUnique = 0;
+        int uplinkCritLostEvictedUnique = 0;
+        int uplinkCritLostTtlUnique = 0;
+        int uplinkCritLostOtherUnique = 0;
+
+        int bulkDelivUnique = 0;
+        int bulkUndelivInBufUnique = 0;
+        int bulkLostEvictedUnique = 0;
+        int bulkLostTtlUnique = 0;
+        int bulkLostOtherUnique = 0;
+
+        for (Map.Entry<String, MsgLifecycleRecord> me : this.msgRecords.entrySet()) {
+            String msgId = me.getKey();
+            MsgLifecycleRecord rec = me.getValue();
+            boolean inBuf = inBufferAtEndIds.contains(msgId);
+            if (rec.isCrit) {
+                if (!rec.isCtrl) uplinkCritCreated++;
+                if (rec.delivered) {
+                    critDelivUnique++;
+                    if (!rec.isCtrl) uplinkCritDelivUnique++;
+                } else if (inBuf) {
+                    critUndelivInBufUnique++;
+                    if (!rec.isCtrl) uplinkCritUndelivInBufUnique++;
+                } else if (rec.lastDropWasTtl) {
+                    critLostTtlUnique++;
+                    if (!rec.isCtrl) uplinkCritLostTtlUnique++;
+                } else if (rec.everBufferEvicted) {
+                    critLostEvictedUnique++;
+                    if (!rec.isCtrl) uplinkCritLostEvictedUnique++;
+                } else {
+                    critLostOtherUnique++;
+                    if (!rec.isCtrl) uplinkCritLostOtherUnique++;
+                }
+            } else {
+                if (rec.delivered) {
+                    bulkDelivUnique++;
+                } else if (inBuf) {
+                    bulkUndelivInBufUnique++;
+                } else if (rec.lastDropWasTtl) {
+                    bulkLostTtlUnique++;
+                } else if (rec.everBufferEvicted) {
+                    bulkLostEvictedUnique++;
+                } else {
+                    bulkLostOtherUnique++;
+                }
+            }
+        }
+
+        long critAttempted = (long) criticalCreated + criticalCreationRejected;
+        long bulkAttempted = (long) bulkCreated + bulkCreationRejected;
+        long uplinkCritAttempted = (long) uplinkCritCreated + criticalCreationRejected;
+        double critDelivProbAttempted = critAttempted > 0 ? (double) critDelivUnique / critAttempted : 0.0;
+        double bulkDelivProbAttempted = bulkAttempted > 0 ? (double) bulkDelivUnique / bulkAttempted : 0.0;
+        double uplinkCritDelivProb = uplinkCritCreated > 0 ? (double) uplinkCritDelivUnique / uplinkCritCreated : 0.0;
+
         double critDeliveryProb = criticalCreated > 0 ? (double) criticalDelivered / criticalCreated : 0.0;
         double bulkDeliveryProb = bulkCreated > 0 ? (double) bulkDelivered / bulkCreated : 0.0;
         double critLatAvg = computeMean(this.criticalLatencies);
+        double critLatMed = computePercentile(this.criticalLatencies, 0.50);
         double critLatP95 = computePercentile(this.criticalLatencies, 0.95);
         double bulkLatAvg = computeMean(this.bulkLatencies);
+        double bulkLatMed = computePercentile(this.bulkLatencies, 0.50);
+        double bulkLatP95 = computePercentile(this.bulkLatencies, 0.95);
+        double overallLatAvg = computeMean(this.overallLatencies);
+        double overallLatMed = computePercentile(this.overallLatencies, 0.50);
+        double overallLatP95 = computePercentile(this.overallLatencies, 0.95);
+        double critBufTimeAvg = computeMean(this.criticalBufferTimes);
+        double critBufTimeMed = computePercentile(this.criticalBufferTimes, 0.50);
+        double critBufTimeP95 = computePercentile(this.criticalBufferTimes, 0.95);
+        double bulkBufTimeAvg = computeMean(this.bulkBufferTimes);
+        double bulkBufTimeMed = computePercentile(this.bulkBufferTimes, 0.50);
+        double bulkBufTimeP95 = computePercentile(this.bulkBufferTimes, 0.95);
+        double overallBufTimeAvg = computeMean(this.overallBufferTimes);
+        double overallBufTimeMed = computePercentile(this.overallBufferTimes, 0.50);
+        double overallBufTimeP95 = computePercentile(this.overallBufferTimes, 0.95);
 
         // AoI Stats
         double aoiMean = computeMean(this.aoiSamples);
@@ -948,6 +1261,25 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         double ctrlToPayloadRatio = (double) totalCtrlBytes / Math.max(1.0, (double) deliveredPayloadBytes);
         double decisionCpuUsMean = cpuDecisionsTotal > 0
                 ? ((double) cpuNanosTotal / 1000.0) / cpuDecisionsTotal : 0.0;
+        double decisionCpuUsP50 = computeCpuHistPercentile(mergedCpuHist, cpuDecisionsTotal, 0.50);
+        double decisionCpuUsP95 = computeCpuHistPercentile(mergedCpuHist, cpuDecisionsTotal, 0.95);
+        double decisionCpuUsP99 = computeCpuHistPercentile(mergedCpuHist, cpuDecisionsTotal, 0.99);
+        double activeNodeHours = activeManagedSecSum / 3600.0;
+        double reconfPerNodeHour = activeNodeHours > 1e-6 ? ((double) profileSwitchesTotal / activeNodeHours) : 0.0;
+        double avgBufferOcc = this.fieldBufOccSamples > 0 ? (this.fieldBufOccSum / this.fieldBufOccSamples) : 0.0;
+        double fieldEnergySpentTotalJ = hasFieldEnergyModels
+                ? Math.max(0.0, fieldEnergyInitTotalJ - fieldEnergyEndTotalJ)
+                : this.totalEnergyJ;
+        double fieldEnergyPerNodeJ = fieldNodesTotal > 0 ? (fieldEnergySpentTotalJ / fieldNodesTotal) : 0.0;
+        double effectiveCtrlTxJ = hasFieldEnergyModels ? (ctrlEnergyJ + this.totalCtrlTxJ) : this.totalCtrlTxJ;
+        double fieldSocMean = computeMean(fieldSocList);
+        double fieldSocMin = fieldSocList.isEmpty() ? 0.0 : Collections.min(fieldSocList);
+        double fieldSocMax = fieldSocList.isEmpty() ? 0.0 : Collections.max(fieldSocList);
+        double fieldSocP10 = computePercentile(fieldSocList, 0.10);
+        double fieldSocP25 = computePercentile(fieldSocList, 0.25);
+        double fieldSocP50 = computePercentile(fieldSocList, 0.50);
+        double fieldSocP75 = computePercentile(fieldSocList, 0.75);
+        double fieldSocP90 = computePercentile(fieldSocList, 0.90);
 
         StringBuilder sb = new StringBuilder();
         sb.append("DTNMA metrics for scenario ").append(getScenarioName()).append("\n");
@@ -960,13 +1292,46 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         sb.append("critical_ttl_expired: ").append(criticalTtlExpired).append("\n");
         sb.append(String.format(Locale.US, "critical_delivery_prob: %.4f\n", critDeliveryProb));
         sb.append(String.format(Locale.US, "critical_latency_avg: %.4f\n", critLatAvg));
+        sb.append(String.format(Locale.US, "critical_latency_med: %.4f\n", critLatMed));
         sb.append(String.format(Locale.US, "critical_latency_p95: %.4f\n", critLatP95));
+        sb.append("uplink_critical_created: ").append(uplinkCritCreated).append("\n");
+        sb.append("uplink_critical_delivered: ").append(uplinkCritDelivUnique).append("\n");
+        sb.append(String.format(Locale.US, "uplink_critical_delivery_prob: %.4f\n", uplinkCritDelivProb));
+        sb.append("critical_attempted: ").append(critAttempted).append("\n");
+        sb.append("uplink_critical_attempted: ").append(uplinkCritAttempted).append("\n");
+        sb.append(String.format(Locale.US, "critical_delivery_prob_attempted: %.4f\n", critDelivProbAttempted));
+        sb.append("critical_delivered_unique: ").append(critDelivUnique).append("\n");
+        sb.append("critical_lost_buffer_evicted_unique: ").append(critLostEvictedUnique).append("\n");
+        sb.append("critical_lost_ttl_expired_unique: ").append(critLostTtlUnique).append("\n");
+        sb.append("critical_undelivered_in_buffer_at_end_unique: ").append(critUndelivInBufUnique).append("\n");
+        sb.append("critical_lost_other_removed_unique: ").append(critLostOtherUnique).append("\n");
         sb.append("bulk_created: ").append(bulkCreated).append("\n");
+        sb.append("bulk_attempted: ").append(bulkAttempted).append("\n");
         sb.append("bulk_delivered: ").append(bulkDelivered).append("\n");
+        sb.append("bulk_delivered_unique: ").append(bulkDelivUnique).append("\n");
         sb.append("bulk_buffer_dropped: ").append(bulkBufferDropped).append("\n");
         sb.append("bulk_ttl_expired: ").append(bulkTtlExpired).append("\n");
+        sb.append("bulk_lost_buffer_evicted_unique: ").append(bulkLostEvictedUnique).append("\n");
+        sb.append("bulk_lost_ttl_expired_unique: ").append(bulkLostTtlUnique).append("\n");
+        sb.append("bulk_undelivered_in_buffer_at_end_unique: ").append(bulkUndelivInBufUnique).append("\n");
+        sb.append("bulk_lost_other_removed_unique: ").append(bulkLostOtherUnique).append("\n");
         sb.append(String.format(Locale.US, "bulk_delivery_prob: %.4f\n", bulkDeliveryProb));
+        sb.append(String.format(Locale.US, "bulk_delivery_prob_attempted: %.4f\n", bulkDelivProbAttempted));
         sb.append(String.format(Locale.US, "bulk_latency_avg: %.4f\n", bulkLatAvg));
+        sb.append(String.format(Locale.US, "bulk_latency_med: %.4f\n", bulkLatMed));
+        sb.append(String.format(Locale.US, "bulk_latency_p95: %.4f\n", bulkLatP95));
+        sb.append(String.format(Locale.US, "overall_latency_avg: %.4f\n", overallLatAvg));
+        sb.append(String.format(Locale.US, "overall_latency_med: %.4f\n", overallLatMed));
+        sb.append(String.format(Locale.US, "overall_latency_p95: %.4f\n", overallLatP95));
+        sb.append(String.format(Locale.US, "critical_buffertime_avg: %.4f\n", critBufTimeAvg));
+        sb.append(String.format(Locale.US, "critical_buffertime_med: %.4f\n", critBufTimeMed));
+        sb.append(String.format(Locale.US, "critical_buffertime_p95: %.4f\n", critBufTimeP95));
+        sb.append(String.format(Locale.US, "bulk_buffertime_avg: %.4f\n", bulkBufTimeAvg));
+        sb.append(String.format(Locale.US, "bulk_buffertime_med: %.4f\n", bulkBufTimeMed));
+        sb.append(String.format(Locale.US, "bulk_buffertime_p95: %.4f\n", bulkBufTimeP95));
+        sb.append(String.format(Locale.US, "overall_buffertime_avg: %.4f\n", overallBufTimeAvg));
+        sb.append(String.format(Locale.US, "overall_buffertime_med: %.4f\n", overallBufTimeMed));
+        sb.append(String.format(Locale.US, "overall_buffertime_p95: %.4f\n", overallBufTimeP95));
         sb.append(String.format(Locale.US, "aoi_mean_sec: %.4f\n", aoiMean));
         sb.append(String.format(Locale.US, "aoi_p95_sec: %.4f\n", aoiP95));
         sb.append(String.format(Locale.US, "aoi_peak_sec: %.4f\n", aoiPeak));
@@ -1000,15 +1365,24 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         sb.append("effective_critical_loss: ").append((long) uniqueCriticalLost + criticalCreationRejected).append("\n");
         sb.append("local_creation_rejected: ").append(localCreationRejected).append("\n");
         sb.append(String.format(Locale.US, "max_buffer_occupancy: %.4f\n", maxBufferOccupancy));
+        sb.append(String.format(Locale.US, "avg_buffer_occupancy: %.4f\n", avgBufferOcc));
+        sb.append(String.format(Locale.US, "max_buffer_occupancy_all: %.4f\n", maxBufferOccupancyAll));
         sb.append("shield_decisions_total: ").append(shieldDecisionsTotal).append("\n");
         sb.append("shield_interventions_total: ").append(shieldInterventionsTotal).append("\n");
         sb.append(String.format(Locale.US, "shield_intervention_rate: %.4f\n", shieldIntRate));
+        sb.append("beacon_exchanges: ").append(beaconExchanges).append("\n");
         sb.append("beacon_overhead_bytes: ").append(beaconOverheadBytes).append("\n");
         sb.append("ack_exchanges: ").append(ackExchanges).append("\n");
         sb.append("ack_overhead_bytes: ").append(ackOverheadBytes).append("\n");
         sb.append("control_bytes_total: ").append(totalCtrlBytes).append("\n");
         sb.append(String.format(Locale.US, "control_to_payload_ratio: %.6f\n", ctrlToPayloadRatio));
+        sb.append("management_decisions_total: ").append(cpuDecisionsTotal).append("\n");
+        sb.append("profile_switches_total: ").append(profileSwitchesTotal).append("\n");
+        sb.append(String.format(Locale.US, "reconfigurations_per_node_hour: %.4f\n", reconfPerNodeHour));
         sb.append(String.format(Locale.US, "decision_cpu_us_mean: %.4f\n", decisionCpuUsMean));
+        sb.append(String.format(Locale.US, "decision_cpu_us_p50: %.4f\n", decisionCpuUsP50));
+        sb.append(String.format(Locale.US, "decision_cpu_us_p95: %.4f\n", decisionCpuUsP95));
+        sb.append(String.format(Locale.US, "decision_cpu_us_p99: %.4f\n", decisionCpuUsP99));
         for (int a = 0; a < DtnmaPolicyProfile.NUM_ACTIONS; a++) {
             double frac = totalProfileExecs > 0 ? (double) profileCounts[a] / totalProfileExecs : 0.0;
             sb.append(String.format(Locale.US, "profile_%d_frac: %.4f\n", a, frac));
@@ -1018,18 +1392,43 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
         sb.append(String.format(Locale.US, "avg_energy_remaining_soc: %.4f\n", avgEnergySoc));
         int totalHostsN = (hosts != null && !hosts.isEmpty()) ? hosts.size() : 1;
         sb.append("n_hosts: ").append(totalHostsN).append("\n");
+        sb.append("field_nodes_total: ").append(fieldNodesTotal).append("\n");
+        sb.append("field_alive_end: ").append(fieldAliveEnd).append("\n");
+        sb.append("field_depleted_count: ").append(fieldDepletedCount).append("\n");
+        sb.append(String.format(Locale.US, "field_energy_init_total_J: %.4f\n", fieldEnergyInitTotalJ));
+        sb.append(String.format(Locale.US, "field_energy_spent_total_J: %.4f\n", fieldEnergySpentTotalJ));
+        sb.append(String.format(Locale.US, "field_energy_per_node_J: %.4f\n", fieldEnergyPerNodeJ));
+        sb.append(String.format(Locale.US, "field_soc_mean: %.4f\n", fieldSocMean));
+        sb.append(String.format(Locale.US, "field_soc_min: %.4f\n", fieldSocMin));
+        sb.append(String.format(Locale.US, "field_soc_p10: %.4f\n", fieldSocP10));
+        sb.append(String.format(Locale.US, "field_soc_p25: %.4f\n", fieldSocP25));
+        sb.append(String.format(Locale.US, "field_soc_p50: %.4f\n", fieldSocP50));
+        sb.append(String.format(Locale.US, "field_soc_p75: %.4f\n", fieldSocP75));
+        sb.append(String.format(Locale.US, "field_soc_p90: %.4f\n", fieldSocP90));
+        sb.append(String.format(Locale.US, "field_soc_max: %.4f\n", fieldSocMax));
+        sb.append(String.format(Locale.US, "scan_energy_J: %.4f\n", scanEnergyJ));
+        sb.append(String.format(Locale.US, "discovery_energy_J: %.4f\n", discoveryEnergyJ));
+        sb.append(String.format(Locale.US, "data_tx_energy_J: %.4f\n", dataTxEnergyJ));
+        sb.append(String.format(Locale.US, "ctrl_tx_energy_J: %.4f\n", ctrlEnergyJ));
         sb.append(String.format(Locale.US, "total_energy_J: %.4f\n", this.totalEnergyJ));
-        sb.append(String.format(Locale.US, "total_ctrl_tx_J: %.4f\n", this.totalCtrlTxJ));
+        sb.append(String.format(Locale.US, "total_ctrl_tx_J: %.4f\n", effectiveCtrlTxJ));
         double agentStateBytesPerNode = dtnmaNodes > 0 ? ((double) agentStateBytesSum / dtnmaNodes) : 0.0;
-        double ctrlEnergyShare = this.totalEnergyJ > 1e-9 ? (this.totalCtrlTxJ / this.totalEnergyJ) : 0.0;
-        double avgContactDurS = dtnmaNodes > 0 ? (contactDurSum / dtnmaNodes) : 0.0;
-        double avgIctS = dtnmaNodes > 0 ? (ictSum / dtnmaNodes) : 0.0;
-        double avgEncRate = dtnmaNodes > 0 ? (encRateSum / dtnmaNodes) : 0.0;
+        double energyDenomJ = hasFieldEnergyModels ? fieldEnergySpentTotalJ : this.totalEnergyJ;
+        double ctrlEnergyShare = energyDenomJ > 1e-9 ? (effectiveCtrlTxJ / energyDenomJ) : 0.0;
+        double avgIctAll = allContactFieldHosts > 0 ? (allIctSum / allContactFieldHosts) : 0.0;
+        double avgDurAll = allContactFieldHosts > 0 ? (allDurSum / allContactFieldHosts) : 0.0;
+        double avgEncAll = allContactFieldHosts > 0 ? (allEncRateSum / allContactFieldHosts) : 0.0;
+        double avgContactDurS = dtnmaNodes > 0 ? (contactDurSum / dtnmaNodes) : avgDurAll;
+        double avgIctS = dtnmaNodes > 0 ? (ictSum / dtnmaNodes) : avgIctAll;
+        double avgEncRate = dtnmaNodes > 0 ? (encRateSum / dtnmaNodes) : avgEncAll;
         sb.append(String.format(Locale.US, "agent_state_bytes_per_node: %.2f\n", agentStateBytesPerNode));
         sb.append(String.format(Locale.US, "ctrl_energy_share: %.6f\n", ctrlEnergyShare));
         sb.append(String.format(Locale.US, "avg_contact_duration_s: %.4f\n", avgContactDurS));
         sb.append(String.format(Locale.US, "avg_ict_s: %.4f\n", avgIctS));
-        sb.append(String.format(Locale.US, "avg_encounter_rate_per_min: %.4f", avgEncRate));
+        sb.append(String.format(Locale.US, "avg_encounter_rate_per_min: %.4f\n", avgEncRate));
+        sb.append(String.format(Locale.US, "avg_contact_duration_s_all: %.4f\n", avgDurAll));
+        sb.append(String.format(Locale.US, "avg_ict_s_all: %.4f\n", avgIctAll));
+        sb.append(String.format(Locale.US, "avg_encounter_rate_per_min_all: %.4f", avgEncAll));
 
         for (EventWindowState w : this.eventWindows) {
             List<Double> critLats = new ArrayList<Double>();
@@ -1064,9 +1463,9 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
             int bulkCreatedTotal = w.bulkCreatedAccepted + (int) w.bulkRejectedSrc;
             double critDelivRatio = critCreatedTotal > 0 ? (double) critDelH / critCreatedTotal : 0.0;
             double bulkDelivRatio = bulkCreatedTotal > 0 ? (double) bulkDelH / bulkCreatedTotal : 0.0;
-            double critLatMed = critLats.isEmpty() ? -1.0 : computePercentile(critLats, 0.50);
+            double critLatMedW = critLats.isEmpty() ? -1.0 : computePercentile(critLats, 0.50);
             double critLatP95W = critLats.isEmpty() ? -1.0 : computePercentile(critLats, 0.95);
-            double bulkLatMed = bulkLats.isEmpty() ? -1.0 : computePercentile(bulkLats, 0.50);
+            double bulkLatMedW = bulkLats.isEmpty() ? -1.0 : computePercentile(bulkLats, 0.50);
             double bulkLatP95W = bulkLats.isEmpty() ? -1.0 : computePercentile(bulkLats, 0.95);
 
             double coverage = w.atRiskNodeSec > 1e-9 ? (w.atRiskThrottledNodeSec / w.atRiskNodeSec) : -1.0;
@@ -1088,7 +1487,7 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
             String p = "event" + w.label + "_";
             sb.append("\n").append(p).append("crit_created: ").append(critCreatedTotal);
             sb.append("\n").append(p).append(String.format(Locale.US, "crit_deliv: %.4f", critDelivRatio));
-            sb.append("\n").append(p).append(String.format(Locale.US, "crit_lat_med_s: %.4f", critLatMed));
+            sb.append("\n").append(p).append(String.format(Locale.US, "crit_lat_med_s: %.4f", critLatMedW));
             sb.append("\n").append(p).append(String.format(Locale.US, "crit_lat_p95_s: %.4f", critLatP95W));
             sb.append("\n").append(p).append("crit_evicted: ").append(w.critEvictedIds.size());
             sb.append("\n").append(p).append("crit_evicted_acked: ").append(w.critEvictedAckedIds.size());
@@ -1098,7 +1497,7 @@ public class DtnmaMetricsReport extends Report implements MessageListener, Updat
 
             sb.append("\n").append(p).append("bulk_created: ").append(bulkCreatedTotal);
             sb.append("\n").append(p).append(String.format(Locale.US, "bulk_deliv: %.4f", bulkDelivRatio));
-            sb.append("\n").append(p).append(String.format(Locale.US, "bulk_lat_med_s: %.4f", bulkLatMed));
+            sb.append("\n").append(p).append(String.format(Locale.US, "bulk_lat_med_s: %.4f", bulkLatMedW));
             sb.append("\n").append(p).append(String.format(Locale.US, "bulk_lat_p95_s: %.4f", bulkLatP95W));
             sb.append("\n").append(p).append("bulk_evicted: ").append(w.bulkEvictedIds.size());
             sb.append("\n").append(p).append("bulk_ttl_expired: ").append(w.bulkTtlIds.size());

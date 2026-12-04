@@ -108,7 +108,7 @@ public class DtnmaSafetyShield {
         }
 
         // Invariant S2: Energy Survival Failsafe
-        if (soc < cfg.shieldEnergyMin) {
+        if (cfg.enableEnergyFloor && soc < cfg.shieldEnergyMin) {
             restrictToMaxIndex(mask, 1); // Only {0, 1}
             if (!constrained) {
                 primaryAri = "ARI://DTNMA/SHIELD/ENERGY_CRITICAL";
@@ -131,6 +131,10 @@ public class DtnmaSafetyShield {
         // Invariant S4: Declarative RFC 9675 Critical Safety Rules (Priority >= 100)
         if (rules != null) {
             for (StateBasedRule rule : rules) {
+                if (!cfg.enableEnergyFloor && rule.getPredicate() != null
+                        && rule.getPredicate().toString().contains("EDD_ENERGY_SOC")) {
+                    continue;
+                }
                 if (rule.getPriority() >= 100 && rule.isTriggered(sampler)) {
                     int maxQuota = Integer.MAX_VALUE;
                     int minIngress = 0;
@@ -235,10 +239,14 @@ public class DtnmaSafetyShield {
         if (critQ >= cfg.shieldWarnCritQueue || (q >= cfg.shieldSurgeQueue && drift > cfg.shieldSurgeDrift)) {
             return "ARI://DTNMA/SHIELD/BUF_CONGESTION_SURGE";
         }
-        if (soc < cfg.shieldEnergyMin) return "ARI://DTNMA/SHIELD/ENERGY_CRITICAL";
+        if (cfg.enableEnergyFloor && soc < cfg.shieldEnergyMin) return "ARI://DTNMA/SHIELD/ENERGY_CRITICAL";
         if (q >= cfg.shieldStormQueue && density >= cfg.shieldStormDensity) return "ARI://DTNMA/SHIELD/DENSE_STORM_GUARD";
         if (rules != null) {
             for (StateBasedRule r : rules) {
+                if (!cfg.enableEnergyFloor && r.getPredicate() != null
+                        && r.getPredicate().toString().contains("EDD_ENERGY_SOC")) {
+                    continue;
+                }
                 if (r.getPriority() >= 100 && r.isTriggered(sampler)) {
                     return r.getAri();
                 }

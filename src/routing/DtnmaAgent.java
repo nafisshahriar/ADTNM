@@ -23,6 +23,7 @@ import core.DTNHost;
 import core.Message;
 import core.Settings;
 import core.SimClock;
+import routing.util.EnergyModel;
 
 public class DtnmaAgent {
 
@@ -64,8 +65,13 @@ public class DtnmaAgent {
     private double lastControlAdoptTime = -1.0;
     private double lastControlCreatedTime = -1.0;
     private String lastControlAri = "NONE";
+    public static final int CPU_HIST_FINE_BINS = 2000;   // 0.5 us resolution up to 1000 us
+    public static final int CPU_HIST_COARSE_BINS = 900;  // 10 us resolution from 1000 to 10000 us
+    public static final int CPU_HIST_TOTAL_BINS = CPU_HIST_FINE_BINS + CPU_HIST_COARSE_BINS + 1;
+
     private long decisionCpuNanosTotal = 0L;
     private long decisionCpuCount = 0L;
+    private long[] cpuHistBins = new long[CPU_HIST_TOTAL_BINS];
 
     // Exact Decision-Time Input Snapshot (for deterministic audit replay, RQ4)
     private double lastDecisionTime = -1.0;
@@ -97,10 +103,15 @@ public class DtnmaAgent {
     private double lastAutonomyEvalTime = -1.0;
     private double autonomyEvalInterval = 1.0;
 
-    // Protocol Control Overhead Breakdown
+    // Protocol Control Overhead Breakdown & Action Frequency
+    private long beaconExchanges = 0;
     private long beaconOverheadBytes = 0;
     private long ackExchanges = 0;
     private long ackOverheadBytes = 0;
+    private long profileSwitches = 0;
+    private boolean hasEvaluatedAutonomy = false;
+    private int prevEvaluatedProfile = -1;
+    private double activeManagedSeconds = 0.0;
 
     /**
      * Prototype constructor reading rules and DTNMA settings.
@@ -160,6 +171,15 @@ public class DtnmaAgent {
         this.lastControlAri = "NONE";
         this.decisionCpuNanosTotal = 0L;
         this.decisionCpuCount = 0L;
+        this.cpuHistBins = new long[CPU_HIST_TOTAL_BINS];
+        this.beaconExchanges = 0L;
+        this.beaconOverheadBytes = 0L;
+        this.ackExchanges = 0L;
+        this.ackOverheadBytes = 0L;
+        this.profileSwitches = 0L;
+        this.hasEvaluatedAutonomy = false;
+        this.prevEvaluatedProfile = -1;
+        this.activeManagedSeconds = 0.0;
     }
 
     public void applyConfiguredBaselineKnobs() {
@@ -197,7 +217,7 @@ public class DtnmaAgent {
         if (this.profileExecCounts == null) this.profileExecCounts = new long[DtnmaPolicyProfile.NUM_ACTIONS];
 
         if (this.eddSampler == null) {
-            this.eddSampler = new EddTelemetrySampler(host, owner);
+            this.eddSampler = new EddTelemetrySampler(host, owner, (owner instanceof DtnmaRouter));
         }
         if (this.safetyShield == null) {
             this.safetyShield = new DtnmaSafetyShield(this.config);
@@ -355,7 +375,9 @@ public class DtnmaAgent {
             if (existingBeacon == null || (now - existingBeacon.getTimestamp()) >= 1.0) {
                 DtnmaContactBeacon beacon = peer.getBeaconSnapshot(now);
                 this.neighborBeacons.put(other.getAddress(), beacon);
+                this.beaconExchanges++;
                 this.beaconOverheadBytes += DtnmaContactBeacon.BEACON_SIZE_BYTES;
+                debitControlEnergy(peer, DtnmaContactBeacon.BEACON_SIZE_BYTES);
             }
 
             // 2. Delayed Delivery Receipt (ACK) Exchange
@@ -402,7 +424,9 @@ public class DtnmaAgent {
                     DtnmaAgent peer = ((DtnmaManagedRouter) other.getRouter()).getDtnmaAgent();
                     if (peer != null) {
                         neighborBeacons.put(other.getAddress(), peer.getBeaconSnapshot(now));
+                        beaconExchanges++;
                         beaconOverheadBytes += DtnmaContactBeacon.BEACON_SIZE_BYTES;
+                        debitControlEnergy(peer, DtnmaContactBeacon.BEACON_SIZE_BYTES);
                     }
                 }
             }
@@ -425,9 +449,56 @@ public class DtnmaAgent {
             }
         }
         if (learned > 0) {
+            long ackBytes = (long) learned * DtnmaContactBeacon.ACK_ID_BYTES;
             this.ackExchanges++;
-            this.ackOverheadBytes += (long) learned * DtnmaContactBeacon.ACK_ID_BYTES;
+            this.ackOverheadBytes += ackBytes;
+            debitControlEnergy(peer, ackBytes);
         }
+    }
+
+    private void debitControlEnergy(DtnmaAgent senderAgent, long bytes) {
+        if (senderAgent == null || senderAgent.owner == null || bytes <= 0L) return;
+        ActiveRouter ar = senderAgent.owner.getManagedActiveRouter();
+        if (ar == null) return;
+        EnergyModel em = ar.getEnergyModel();
+        if (em == null || em.getTransmitEnergy() <= 0.0) return;
+        double speedBps = 250000.0;
+        DTNHost senderHost = senderAgent.owner.getManagedHost();
+        if (senderHost != null && senderHost.getInterfaces() != null && !senderHost.getInterfaces().isEmpty()) {
+            core.NetworkInterface ni = senderHost.getInterface(1);
+            int sp = ni.getTransmitSpeed(ni);
+            if (sp > 0) {
+                speedBps = sp;
+            }
+        }
+        double txJ = ((double) bytes / speedBps) * em.getTransmitEnergy();
+        em.reduceControlEnergy(txJ);
+    }
+
+    private void recordCpuNanos(long nanos) {
+        if (this.cpuHistBins == null) {
+            this.cpuHistBins = new long[CPU_HIST_TOTAL_BINS];
+        }
+        double us = Math.max(0.0, nanos / 1000.0);
+        int bin;
+        if (us < 1000.0) {
+            bin = Math.min(CPU_HIST_FINE_BINS - 1, (int) (us / 0.5));
+        } else if (us < 10000.0) {
+            bin = CPU_HIST_FINE_BINS + Math.min(CPU_HIST_COARSE_BINS - 1, (int) ((us - 1000.0) / 10.0));
+        } else {
+            bin = CPU_HIST_TOTAL_BINS - 1;
+        }
+        this.cpuHistBins[bin]++;
+    }
+
+    public static double cpuHistBinUpperUs(int bin) {
+        if (bin < CPU_HIST_FINE_BINS) {
+            return (bin + 1) * 0.5;
+        }
+        if (bin < CPU_HIST_FINE_BINS + CPU_HIST_COARSE_BINS) {
+            return 1000.0 + (bin - CPU_HIST_FINE_BINS + 1) * 10.0;
+        }
+        return 10000.0;
     }
 
     /**
@@ -439,8 +510,21 @@ public class DtnmaAgent {
             refreshStaleBeacons(now);
             long cpuStart = System.nanoTime();
             evaluateAutonomyEngine(now);
-            this.decisionCpuNanosTotal += Math.max(0L, System.nanoTime() - cpuStart);
+            long elapsedNanos = Math.max(0L, System.nanoTime() - cpuStart);
+            this.decisionCpuNanosTotal += elapsedNanos;
             this.decisionCpuCount++;
+            recordCpuNanos(elapsedNanos);
+            ActiveRouter ar = owner.getManagedActiveRouter();
+            if (ar == null || ar.hasEnergy()) {
+                this.activeManagedSeconds += (lastAutonomyEvalTime < 0)
+                        ? autonomyEvalInterval
+                        : Math.min(5.0, Math.max(0.0, now - lastAutonomyEvalTime));
+                if (this.hasEvaluatedAutonomy && this.lastExecutedProfile != this.prevEvaluatedProfile) {
+                    this.profileSwitches++;
+                }
+                this.prevEvaluatedProfile = this.lastExecutedProfile;
+                this.hasEvaluatedAutonomy = true;
+            }
             lastAutonomyEvalTime = now;
         }
     }
@@ -572,6 +656,10 @@ public class DtnmaAgent {
         boolean useBuf = isJoint || "BUFFER_ONLY".equals(ab);
         boolean useRep = isJoint || "REPLICA_ONLY".equals(ab);
 
+        boolean allowEnergyFloor = (config == null || config.enableEnergyFloor);
+        boolean allowDenseCap = (config == null || config.enableDenseClusterCap);
+        boolean allowShortContact = (config == null || config.enableShortContactCap);
+
         double energyMin = (config != null) ? config.shieldEnergyMin : 0.20;
         double critCritQ = (config != null) ? config.shieldCriticalCritQueue : 0.50;
         double ttdCrit = (config != null) ? config.mobTtdCritRatio : 0.60;
@@ -585,7 +673,7 @@ public class DtnmaAgent {
 
         int proposed;
         String propAri;
-        if (critQ >= critCritQ || soc < energyMin || (useEnergy && soc < 0.45 && ttdRatio < ttdCrit)) {
+        if (critQ >= critCritQ || (allowEnergyFloor && (soc < energyMin || (useEnergy && soc < 0.45 && ttdRatio < ttdCrit)))) {
             proposed = 0;
             propAri = "ARI://DTNMA/MOB/ENERGY_CRIT_HOLD";
         } else if (useEnergy && soc < 0.55 && ttdRatio < ttdThrottle) {
@@ -597,10 +685,11 @@ public class DtnmaAgent {
         } else if (useEnergy && soc < 0.70 && ttdRatio < ttdWarn) {
             proposed = 2;
             propAri = "ARI://DTNMA/MOB/ENERGY_HORIZON_CAP";
-        } else if ((useRep && durMean < shortDur && q >= 0.55) || (q >= 0.75 && dens >= 5.0)) {
+        } else if ((allowShortContact && useRep && durMean < shortDur && q >= 0.55)
+                || (allowDenseCap && q >= 0.75 && dens >= 5.0)) {
             proposed = 2;
             propAri = "ARI://DTNMA/MOB/SHORT_CONTACT_CAP";
-        } else if (useRep && durMean >= 25.0 && encRate < 1.5 && q < 0.60 && (!useEnergy || ttdRatio >= 1.25)) {
+        } else if (allowShortContact && useRep && durMean >= 25.0 && encRate < 1.5 && q < 0.60 && (!useEnergy || ttdRatio >= 1.25)) {
             proposed = 5;
             propAri = "ARI://DTNMA/MOB/SPARSE_LONG_CONTACT_BOOST";
         } else {
@@ -770,7 +859,7 @@ public class DtnmaAgent {
         if (currentIngressMode == DtnmaRouter.INGRESS_CRITICAL_ONLY) {
             if (critOcc >= 0.40
                     || (occ > 0.92 && (singleCopyBulk || (finiteTtl && m.getTtl() < 0.75 * msgTtl)))
-                    || (isAutonomicControlActive() && owner.getEnergySoc() < config.shieldEnergyMin)) {
+                    || ((config == null || config.enableEnergyFloor) && isAutonomicControlActive() && owner.getEnergySoc() < config.shieldEnergyMin)) {
                 return MessageRouter.DENIED_NO_SPACE;
             }
         } else if (currentIngressMode == DtnmaRouter.INGRESS_THROTTLE_BULK) {
@@ -882,7 +971,8 @@ public class DtnmaAgent {
         if (currentIngressMode == DtnmaRouter.INGRESS_CRITICAL_ONLY) {
             return false;
         }
-        if (peerIsManaged) {
+        boolean allowPeerBp = (config == null || config.enablePeerBackpressure);
+        if (allowPeerBp && peerIsManaged) {
             if (isAutonomicControlActive() && (peerQ >= 0.94 || peerSoc < config.shieldEnergyMin)) {
                 return false;
             }
@@ -892,7 +982,7 @@ public class DtnmaAgent {
         }
         if (tier == DtnmaConfig.InterventionTier.TIER3_FULL_WITH_REPLICA_CAPS
                 && currentIngressMode == DtnmaRouter.INGRESS_THROTTLE_BULK) {
-            if (peerQ >= 0.85) {
+            if (allowPeerBp && peerQ >= 0.85) {
                 return false;
             }
             if (myPred >= 0.0 && peerPred >= 0.0) {
@@ -915,7 +1005,8 @@ public class DtnmaAgent {
         if (currentIngressMode == DtnmaRouter.INGRESS_CRITICAL_ONLY) {
             return false;
         }
-        if (peerIsManaged) {
+        boolean allowPeerBp = (config == null || config.enablePeerBackpressure);
+        if (allowPeerBp && peerIsManaged) {
             if (isAutonomicControlActive() && (peerQ >= 0.94 || peerSoc < config.shieldEnergyMin)) {
                 return false;
             }
@@ -923,7 +1014,7 @@ public class DtnmaAgent {
                 return false;
             }
         }
-        if (tier == DtnmaConfig.InterventionTier.TIER3_FULL_WITH_REPLICA_CAPS
+        if (allowPeerBp && tier == DtnmaConfig.InterventionTier.TIER3_FULL_WITH_REPLICA_CAPS
                 && currentIngressMode == DtnmaRouter.INGRESS_THROTTLE_BULK && peerQ >= 0.85) {
             return false;
         }
@@ -1087,9 +1178,13 @@ public class DtnmaAgent {
     public boolean isLastShieldIntervened() { return lastShieldIntervened; }
     public String getShieldTriggerAri() { return shieldTriggerAri; }
     public DtnmaSafetyShield getSafetyShield() { return safetyShield; }
+    public long getBeaconExchanges() { return beaconExchanges; }
     public long getBeaconOverheadBytes() { return beaconOverheadBytes; }
     public long getAckExchanges() { return ackExchanges; }
     public long getAckOverheadBytes() { return ackOverheadBytes; }
+    public long getProfileSwitches() { return profileSwitches; }
+    public double getActiveManagedSeconds() { return activeManagedSeconds; }
+    public long[] getCpuHistBins() { return cpuHistBins; }
     public double getMaxBufferOccupancy() { return maxBufferOccupancy; }
     public void updateMaxBufferOccupancy(double occ) { this.maxBufferOccupancy = Math.max(this.maxBufferOccupancy, occ); }
     public long getCriticalCreationRejected() { return criticalCreationRejected; }

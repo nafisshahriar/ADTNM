@@ -33,6 +33,9 @@ import interfaces.SimpleBroadcastInterface;
 import movement.MovementModel;
 import movement.StationaryMovement;
 import routing.CongestionAwareSnWRouter;
+import routing.KFCongProphetV2Router;
+import routing.KFCongSnWRouter;
+import routing.KalmanCongestionHelper;
 import routing.ControlAction;
 import routing.DtnmaAgent;
 import routing.DtnmaConfig;
@@ -52,8 +55,20 @@ import routing.DtnmaRuleParser;
 import routing.DtnmaSafetyShield;
 import routing.EddTelemetrySampler;
 import routing.ManagedEpidemicRouter;
+import routing.ManagedEpidemicStaticRouter;
 import routing.ManagedMaxPropRouter;
+import routing.ManagedMaxPropStaticRouter;
 import routing.ManagedProphetV2Router;
+import routing.ManagedProphetV2StaticRouter;
+import routing.ManagedSnWBufferOnlyRouter;
+import routing.ManagedSnWEnergyOnlyRouter;
+import routing.ManagedSnWNoDenseClusterCapRouter;
+import routing.ManagedSnWNoEnergyFloorRouter;
+import routing.ManagedSnWNoPeerBackpressureRouter;
+import routing.ManagedSnWNoShortContactCapRouter;
+import routing.ManagedSnWReplicaOnlyRouter;
+import routing.ManagedSnWSrlRouter;
+import routing.ManagedSnWStaticRouter;
 import routing.ManagedSprayAndWaitRouter;
 import routing.PredicateExpression;
 import routing.StateBasedRule;
@@ -1329,6 +1344,361 @@ public class DtnmaUnitTests {
                         encRate, uInit, uAfter, canRelayHealthy, relaySuppressedLowEnergy));
     }
 
+    private static void test28UnifiedFrameworkPresetsAndKpiConservation() {
+        Path tmpDir = null;
+        try {
+            tmpDir = Files.createTempDirectory("dtnma_test28_");
+            String repDir = tmpDir.toAbsolutePath().toString().replace('\\', '/');
+            SimScenario.reset(); ConnectivityGrid.reset(); DTNHost.reset(); Message.reset();
+            NetworkInterface.reset(); MovementModel.reset();
+
+            String cfg =
+                    "Scenario.name = Test28Scenario\n" +
+                    "Scenario.simulateConnections = true\n" +
+                    "Scenario.updateInterval = 1.0\n" +
+                    "Scenario.endTime = 200\n" +
+                    "Scenario.nrofHostGroups = 1\n" +
+                    "MovementModel.worldSize = 100, 100\n" +
+                    "MovementModel.warmup = 0\n" +
+                    "MovementModel.rngSeed = 1\n" +
+                    "Events.nrof = 0\n" +
+                    "bt.type = SimpleBroadcastInterface\n" +
+                    "bt.transmitSpeed = 250000\n" +
+                    "bt.transmitRange = 100\n" +
+                    "Group.movementModel = StationaryMovement\n" +
+                    "Group.bufferSize = 500000\n" +
+                    "Group.msgTtl = 300\n" +
+                    "Group.speed = 1.0, 1.0\n" +
+                    "Group.waitTime = 0, 0\n" +
+                    "Group.nodeLocation = 0, 0\n" +
+                    "Group.nrofInterfaces = 1\n" +
+                    "Group.interface1 = bt\n" +
+                    "Group.initialEnergy = 100\n" +
+                    "Group.scanEnergy = 0.05\n" +
+                    "Group.scanResponseEnergy = 0.02\n" +
+                    "Group.transmitEnergy = 0.90\n" +
+                    "Group.energyWarmup = 0\n" +
+                    "SprayAndWaitRouter.nrofCopies = 6\n" +
+                    "SprayAndWaitRouter.binaryMode = true\n" +
+                    "ProphetV2Router.secondsInTimeUnit = 30\n" +
+                    "MaxPropRouter.probSetMaxSize = 50\n" +
+                    "MaxPropRouter.alpha = 1.0\n" +
+                    "Group1.groupID = p\n" +
+                    "Group1.nrofHosts = 2\n" +
+                    "Group1.router = ManagedSprayAndWaitRouter\n" +
+                    "Report.warmup = 0\n" +
+                    "Report.reportDir = " + repDir + "\n";
+
+            Settings.initFromStream(new ByteArrayInputStream(cfg.getBytes(StandardCharsets.UTF_8)));
+            SimClock.reset();
+            Settings grp = new Settings("Group");
+
+            // 1. Verify all 8 Managed* preset subclasses
+            ManagedSnWStaticRouter snwSt = (ManagedSnWStaticRouter) new ManagedSnWStaticRouter(grp).replicate();
+            ManagedProphetV2StaticRouter prSt = (ManagedProphetV2StaticRouter) new ManagedProphetV2StaticRouter(grp).replicate();
+            ManagedMaxPropStaticRouter mpSt = (ManagedMaxPropStaticRouter) new ManagedMaxPropStaticRouter(grp).replicate();
+            ManagedEpidemicStaticRouter epSt = (ManagedEpidemicStaticRouter) new ManagedEpidemicStaticRouter(grp).replicate();
+            ManagedSnWSrlRouter snwSrl = (ManagedSnWSrlRouter) new ManagedSnWSrlRouter(grp).replicate();
+            ManagedSnWEnergyOnlyRouter snwEo = (ManagedSnWEnergyOnlyRouter) new ManagedSnWEnergyOnlyRouter(grp).replicate();
+            ManagedSnWBufferOnlyRouter snwBo = (ManagedSnWBufferOnlyRouter) new ManagedSnWBufferOnlyRouter(grp).replicate();
+            ManagedSnWReplicaOnlyRouter snwRo = (ManagedSnWReplicaOnlyRouter) new ManagedSnWReplicaOnlyRouter(grp).replicate();
+
+            boolean staticOk = snwSt.getDtnmaAgent().getEffectiveManagementMode() == DtnmaConfig.ManagementMode.M0_STATIC
+                    && !snwSt.getDtnmaAgent().isBackpressureEnabled()
+                    && snwSt.getDtnmaAgent().getCurrentSprayQuota() == 6
+                    && prSt.getDtnmaAgent().getEffectiveManagementMode() == DtnmaConfig.ManagementMode.M0_STATIC
+                    && !prSt.getDtnmaAgent().isBackpressureEnabled()
+                    && mpSt.getDtnmaAgent().getEffectiveManagementMode() == DtnmaConfig.ManagementMode.M0_STATIC
+                    && !mpSt.getDtnmaAgent().isBackpressureEnabled()
+                    && epSt.getDtnmaAgent().getEffectiveManagementMode() == DtnmaConfig.ManagementMode.M0_STATIC
+                    && !epSt.getDtnmaAgent().isBackpressureEnabled();
+            boolean srlAblOk = snwSrl.getDtnmaAgent().getEffectiveManagementMode() == DtnmaConfig.ManagementMode.M2_AUTONOMIC_SRL
+                    && "ENERGY_ONLY".equals(snwEo.getDtnmaAgent().getConfig().mobAblationMode)
+                    && "BUFFER_ONLY".equals(snwBo.getDtnmaAgent().getConfig().mobAblationMode)
+                    && "REPLICA_ONLY".equals(snwRo.getDtnmaAgent().getConfig().mobAblationMode);
+
+            // 2. Verify Option E1 physical control-energy debit, CPU histogram, and L_crit=6 parity
+            SimScenario.getInstance();
+            DtnmaMetricsReport rep = new DtnmaMetricsReport();
+            SimpleBroadcastInterface ifc = new SimpleBroadcastInterface(new Settings("bt"));
+            ifc.setGroupSettings(grp);
+            MovementModel mm = new StationaryMovement(grp);
+            List<NetworkInterface> ifaces = Collections.<NetworkInterface>singletonList(ifc);
+            ManagedSprayAndWaitRouter proto = new ManagedSprayAndWaitRouter(grp);
+
+            DTNHost h0 = new DTNHost(Collections.<MessageListener>singletonList(rep), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, proto);
+            DTNHost h1 = new DTNHost(Collections.<MessageListener>singletonList(rep), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, proto);
+            List<DTNHost> hosts = Arrays.asList(h0, h1);
+
+            SimClock.getInstance().setTime(1.0);
+            h0.update(true);
+            h1.update(true);
+            rep.updated(hosts);
+
+            ManagedSprayAndWaitRouter r0 = (ManagedSprayAndWaitRouter) h0.getRouter();
+            ManagedSprayAndWaitRouter r1 = (ManagedSprayAndWaitRouter) h1.getRouter();
+            Message critM = new Message(h0, h1, "CRITICAL_FAULT_T28", 1024);
+            boolean critCreated = r0.createNewMessage(critM);
+            Integer critCopies = (Integer) critM.getProperty(ManagedSprayAndWaitRouter.MSG_COUNT_PROPERTY);
+            boolean critParityOk = critCreated && critCopies != null && critCopies.intValue() == 6;
+
+            SimClock.getInstance().setTime(5.0);
+            Connection con = new VBRConnection(h0, ifaces.get(0), h1, ifaces.get(0));
+            r0.changedConnection(con);
+            r1.changedConnection(con);
+            rep.hostsConnected(h0, h1);
+
+            SimClock.getInstance().setTime(10.0);
+            h0.update(true);
+            h1.update(true);
+            rep.updated(hosts);
+
+            EnergyModel em0 = r0.getEnergyModel();
+            EnergyModel em1 = r1.getEnergyModel();
+            double sumComp = (em0.getScanEnergySpent() + em0.getDiscoveryEnergySpent()
+                    + em0.getDataTxEnergySpent() + em0.getCtrlTxEnergySpent())
+                    + (em1.getScanEnergySpent() + em1.getDiscoveryEnergySpent()
+                    + em1.getDataTxEnergySpent() + em1.getCtrlTxEnergySpent());
+            double sumActualDrop = (em0.getInitialEnergy() - em0.getEnergy())
+                    + (em1.getInitialEnergy() - em1.getEnergy());
+            boolean energyConservationOk = Math.abs(sumComp - sumActualDrop) < 1e-6
+                    && em0.getCtrlTxEnergySpent() > 0.0
+                    && em1.getCtrlTxEnergySpent() > 0.0;
+
+            boolean histOk = r0.getDtnmaAgent().getDecisionCpuCount() >= 2L
+                    && r0.getDtnmaAgent().getBeaconExchanges() >= 1L;
+
+            check(staticOk && srlAblOk && critParityOk && energyConservationOk && histOk,
+                    "Test28: Unified presets, L_crit=6 parity, Option E1 energy conservation, and CPU/beacon counters",
+                    String.format("static=%s srlAbl=%s critParity=%s eCons=%s(diff=%.2e,ctrl=%.6f) hist=%s",
+                            staticOk, srlAblOk, critParityOk, energyConservationOk,
+                            Math.abs(sumComp - sumActualDrop), em0.getCtrlTxEnergySpent(), histOk));
+        } catch (Exception e) {
+            e.printStackTrace();
+            check(false, "Test28: Unified presets and KPI conservation", "Exception: " + e.toString());
+        } finally {
+            SimScenario.reset(); ConnectivityGrid.reset(); DTNHost.reset(); Message.reset();
+            NetworkInterface.reset(); MovementModel.reset();
+            if (tmpDir != null) deleteRecursive(tmpDir.toFile());
+        }
+    }
+
+    private static void test29LeaveOneOutMechanismAblationPresets() {
+        try {
+            SimScenario.reset(); ConnectivityGrid.reset(); DTNHost.reset(); Message.reset();
+            NetworkInterface.reset(); MovementModel.reset();
+
+            String rulesPath = new File("n:/R&D/cog/ADTNM/scenarios/rules_vdtn.txt").exists()
+                    ? "n:/R&D/cog/ADTNM/scenarios/rules_vdtn.txt"
+                    : "scenarios/rules_vdtn.txt";
+
+            String cfg =
+                    "Scenario.name = Test29Scenario\n" +
+                    "Scenario.simulateConnections = true\n" +
+                    "Scenario.updateInterval = 1.0\n" +
+                    "Scenario.endTime = 200\n" +
+                    "Scenario.nrofHostGroups = 1\n" +
+                    "MovementModel.worldSize = 200, 200\n" +
+                    "MovementModel.warmup = 0\n" +
+                    "MovementModel.rngSeed = 1\n" +
+                    "Events.nrof = 0\n" +
+                    "bt.type = SimpleBroadcastInterface\n" +
+                    "bt.transmitSpeed = 250000\n" +
+                    "bt.transmitRange = 100\n" +
+                    "Group.movementModel = StationaryMovement\n" +
+                    "Group.bufferSize = 500000\n" +
+                    "Group.msgTtl = 300\n" +
+                    "Group.speed = 1.0, 1.0\n" +
+                    "Group.waitTime = 0, 0\n" +
+                    "Group.nodeLocation = 0, 0\n" +
+                    "Group.nrofInterfaces = 1\n" +
+                    "Group.interface1 = bt\n" +
+                    "Group.initialEnergy = 6000\n" +
+                    "Group.scanEnergy = 0\n" +
+                    "Group.scanResponseEnergy = 0\n" +
+                    "Group.transmitEnergy = 0\n" +
+                    "SprayAndWaitRouter.nrofCopies = 6\n" +
+                    "SprayAndWaitRouter.binaryMode = true\n" +
+                    "DtnmaRouter.rulesFile = " + rulesPath + "\n" +
+                    "DtnmaRouter.mobHorizonSec = 600.0\n" +
+                    "Group1.groupID = p\n" +
+                    "Group1.nrofHosts = 1\n" +
+                    "Group1.router = ManagedSprayAndWaitRouter\n";
+
+            Settings.initFromStream(new ByteArrayInputStream(cfg.getBytes(StandardCharsets.UTF_8)));
+            SimClock.reset();
+            Settings grp = new Settings("Group");
+            SimpleBroadcastInterface ifc = new SimpleBroadcastInterface(new Settings("bt"));
+            ifc.setGroupSettings(grp);
+            MovementModel mm = new StationaryMovement(grp);
+            List<NetworkInterface> ifaces = Collections.<NetworkInterface>singletonList(ifc);
+
+            ManagedSprayAndWaitRouter protoFull = new ManagedSprayAndWaitRouter(grp);
+            ManagedSnWNoShortContactCapRouter protoNoSc = new ManagedSnWNoShortContactCapRouter(grp);
+            ManagedSnWNoDenseClusterCapRouter protoNoDc = new ManagedSnWNoDenseClusterCapRouter(grp);
+            ManagedSnWNoPeerBackpressureRouter protoNoBp = new ManagedSnWNoPeerBackpressureRouter(grp);
+            ManagedSnWNoEnergyFloorRouter protoNoEf = new ManagedSnWNoEnergyFloorRouter(grp);
+
+            DtnmaConfig cFull = ((ManagedSprayAndWaitRouter) protoFull.replicate()).getDtnmaAgent().getConfig();
+            DtnmaConfig cSc = ((ManagedSnWNoShortContactCapRouter) protoNoSc.replicate()).getDtnmaAgent().getConfig();
+            DtnmaConfig cDc = ((ManagedSnWNoDenseClusterCapRouter) protoNoDc.replicate()).getDtnmaAgent().getConfig();
+            DtnmaConfig cBp = ((ManagedSnWNoPeerBackpressureRouter) protoNoBp.replicate()).getDtnmaAgent().getConfig();
+            DtnmaConfig cEf = ((ManagedSnWNoEnergyFloorRouter) protoNoEf.replicate()).getDtnmaAgent().getConfig();
+
+            boolean flagsOk = cFull.enableShortContactCap && cFull.enableDenseClusterCap
+                    && cFull.enablePeerBackpressure && cFull.enableEnergyFloor
+                    && !cSc.enableShortContactCap && cSc.enableDenseClusterCap && cSc.enablePeerBackpressure && cSc.enableEnergyFloor
+                    && cDc.enableShortContactCap && !cDc.enableDenseClusterCap && cDc.enablePeerBackpressure && cDc.enableEnergyFloor
+                    && cBp.enableShortContactCap && cBp.enableDenseClusterCap && !cBp.enablePeerBackpressure && cBp.enableEnergyFloor
+                    && cEf.enableShortContactCap && cEf.enableDenseClusterCap && cEf.enablePeerBackpressure && !cEf.enableEnergyFloor;
+
+            // Create hosts
+            DTNHost hFull = new DTNHost(new ArrayList<MessageListener>(), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, protoFull);
+            DTNHost hNoSc = new DTNHost(new ArrayList<MessageListener>(), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, protoNoSc);
+            DTNHost hNoDc = new DTNHost(new ArrayList<MessageListener>(), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, protoNoDc);
+            DTNHost hNoBp = new DTNHost(new ArrayList<MessageListener>(), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, protoNoBp);
+            DTNHost hNoEf = new DTNHost(new ArrayList<MessageListener>(), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, protoNoEf);
+            DTNHost hPeer = new DTNHost(new ArrayList<MessageListener>(), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, protoFull);
+
+            ManagedSprayAndWaitRouter rFull = (ManagedSprayAndWaitRouter) hFull.getRouter();
+            ManagedSnWNoShortContactCapRouter rNoSc = (ManagedSnWNoShortContactCapRouter) hNoSc.getRouter();
+            ManagedSnWNoDenseClusterCapRouter rNoDc = (ManagedSnWNoDenseClusterCapRouter) hNoDc.getRouter();
+            ManagedSnWNoPeerBackpressureRouter rNoBp = (ManagedSnWNoPeerBackpressureRouter) hNoBp.getRouter();
+            ManagedSnWNoEnergyFloorRouter rNoEf = (ManagedSnWNoEnergyFloorRouter) hNoEf.getRouter();
+
+            // 1. NoEnergyFloor: with SoC=0.19 at realistic 24h drain rate & rules_vdtn.txt loaded, Full forces P0 (L=1), NoEnergyFloor keeps P3 (L=6)
+            SimClock.getInstance().setTime(1.0);
+            rFull.update();
+            rNoEf.update();
+            hFull.getComBus().updateProperty(EnergyModel.ENERGY_VALUE_ID, 1140.0);
+            hNoEf.getComBus().updateProperty(EnergyModel.ENERGY_VALUE_ID, 1140.0);
+            SimClock.getInstance().setTime(5000.0);
+            rFull.update();
+            rNoEf.update();
+            int fullQEf = rFull.getDtnmaAgent().getCurrentSprayQuota();
+            int noEfQ = rNoEf.getDtnmaAgent().getCurrentSprayQuota();
+            boolean efOk = (fullQEf == 1
+                    && rFull.getDtnmaAgent().getCurrentIngressMode() == DtnmaRouter.INGRESS_CRITICAL_ONLY
+                    && noEfQ == 6
+                    && rNoEf.getDtnmaAgent().getCurrentIngressMode() == DtnmaRouter.INGRESS_ACCEPT_ALL);
+
+            // Reset energy of hFull to healthy for subsequent tests
+            hFull.getComBus().updateProperty(EnergyModel.ENERGY_VALUE_ID, 6000.0);
+
+            // 2. NoPeerBackpressure: allows bulk forwarding to critical-queue/low-SoC peer while Full blocks it
+            SimClock.getInstance().setTime(5010.0);
+            rFull.update();
+            rNoBp.update();
+            Message bulkM = new Message(hFull, hPeer, "BULK_T29", 1000);
+            boolean bpOk = !rFull.getDtnmaAgent().allowNonDirectBulkForward(bulkM, 0.30, 0.96, 0.10, true, -1.0, -1.0)
+                    && rNoBp.getDtnmaAgent().allowNonDirectBulkForward(bulkM, 0.30, 0.96, 0.10, true, -1.0, -1.0);
+
+            // 3. NoShortContactCap: 4s contact + Q=0.65 (density <= 1) -> Full selects P2 (L=4), NoShortContactCap stays P3 (L=6)
+            rFull.getDtnmaAgent().ensureSubsystemsInitialized();
+            rNoSc.getDtnmaAgent().ensureSubsystemsInitialized();
+            SimClock.getInstance().setTime(5020.0);
+            rFull.getDtnmaAgent().getEddSampler().recordContact(hPeer);
+            rNoSc.getDtnmaAgent().getEddSampler().recordContact(hPeer);
+            SimClock.getInstance().setTime(5024.0);
+            rFull.getDtnmaAgent().getEddSampler().recordContactEnd(hPeer);
+            rNoSc.getDtnmaAgent().getEddSampler().recordContactEnd(hPeer);
+            rFull.createNewMessage(new Message(hFull, hPeer, "BULK_SC_1", 325000));
+            rNoSc.createNewMessage(new Message(hNoSc, hPeer, "BULK_SC_2", 325000));
+            SimClock.getInstance().setTime(5026.0);
+            rFull.update();
+            rNoSc.update();
+            boolean scOk = (rFull.getDtnmaAgent().getCurrentSprayQuota() == 4
+                    && rNoSc.getDtnmaAgent().getCurrentSprayQuota() == 6);
+
+            // 4. NoDenseClusterCap: density >= 5 (6 contacts) + Q=0.80 -> Full selects P2 (L=4), NoDenseClusterCap stays P3 (L=6)
+            ManagedSprayAndWaitRouter rFullDense = (ManagedSprayAndWaitRouter) new DTNHost(
+                    new ArrayList<MessageListener>(), new ArrayList<MovementListener>(),
+                    "p", ifaces, new ModuleCommunicationBus(), mm, protoFull).getRouter();
+            rFullDense.getDtnmaAgent().ensureSubsystemsInitialized();
+            rNoDc.getDtnmaAgent().ensureSubsystemsInitialized();
+            SimClock.getInstance().setTime(5030.0);
+            for (int k = 0; k < 6; k++) {
+                DTNHost dummy = new DTNHost(new ArrayList<MessageListener>(), new ArrayList<MovementListener>(),
+                        "p", ifaces, new ModuleCommunicationBus(), mm, protoFull);
+                rFullDense.getDtnmaAgent().getEddSampler().recordContact(dummy);
+                rNoDc.getDtnmaAgent().getEddSampler().recordContact(dummy);
+            }
+            rFullDense.createNewMessage(new Message(rFullDense.getManagedHost(), hPeer, "BULK_DC_1", 400000));
+            rNoDc.createNewMessage(new Message(hNoDc, hPeer, "BULK_DC_2", 400000));
+            SimClock.getInstance().setTime(5036.0);
+            rFullDense.update();
+            rNoDc.update();
+            boolean dcOk = (rFullDense.getDtnmaAgent().getCurrentSprayQuota() == 4
+                    && rNoDc.getDtnmaAgent().getCurrentSprayQuota() == 6);
+
+            check(flagsOk && efOk && bpOk && scOk && dcOk,
+                    "Test29: 4 Leave-one-out mechanism ablation presets isolate each target rule cleanly",
+                    String.format("flags=%s ef=%s(fullQ=%d,noEfQ=%d) bp=%s sc=%s(full=%d,noSc=%d) dc=%s(full=%d,noDc=%d)",
+                            flagsOk, efOk, fullQEf, noEfQ,
+                            bpOk, scOk, rFull.getDtnmaAgent().getCurrentSprayQuota(), rNoSc.getDtnmaAgent().getCurrentSprayQuota(),
+                            dcOk, rFullDense.getDtnmaAgent().getCurrentSprayQuota(), rNoDc.getDtnmaAgent().getCurrentSprayQuota()));
+        } catch (Exception e) {
+            e.printStackTrace();
+            check(false, "Test29: 4 Leave-one-out mechanism ablation presets", "Exception: " + e.toString());
+        } finally {
+            SimScenario.reset(); ConnectivityGrid.reset(); DTNHost.reset(); Message.reset();
+            NetworkInterface.reset(); MovementModel.reset();
+        }
+    }
+
+    private static void test30KalmanCongestionBaseline() {
+        try {
+            SimClock.reset();
+            Settings.initFromStream(new ByteArrayInputStream((
+                    "Scenario.endTime = 1000\n" +
+                    "MovementModel.worldSize = 500, 500\n" +
+                    "Group.bufferSize = 100000\n" +
+                    "Group.msgTtl = 300\n" +
+                    "Group.nrofHosts = 2\n" +
+                    "Group.speed = 1.0, 1.0\n" +
+                    "Group.waitTime = 0, 0\n" +
+                    "Group.nodeLocation = 0, 0\n" +
+                    "SprayAndWaitRouter.nrofCopies = 6\n" +
+                    "SprayAndWaitRouter.binaryMode = true\n" +
+                    "ProphetV2Router.secondsInTimeUnit = 30\n").getBytes(StandardCharsets.UTF_8)));
+            Settings gs = new Settings("Group");
+            MovementModel mm = new StationaryMovement(gs);
+            KFCongSnWRouter snwProto = new KFCongSnWRouter(gs);
+            KFCongProphetV2Router prProto = new KFCongProphetV2Router(gs);
+
+            KalmanCongestionHelper kf = new KalmanCongestionHelper();
+            int cap0 = kf.getMaxRelaysPerContact();
+            kf.onDrop(1.0);
+            kf.onDrop(2.0);
+            kf.onDrop(3.0);
+            double utilHigh = KalmanCongestionHelper.computeMessageUtility(
+                    new Message(new DTNHost(new ArrayList<>(), new ArrayList<>(), "p", new ArrayList<>(), new ModuleCommunicationBus(), mm, snwProto),
+                            new DTNHost(new ArrayList<>(), new ArrayList<>(), "p", new ArrayList<>(), new ModuleCommunicationBus(), mm, snwProto),
+                            "BULK_1", 1000), 300);
+
+            boolean ok = (snwProto.replicate() instanceof KFCongSnWRouter)
+                    && (prProto.replicate() instanceof KFCongProphetV2Router)
+                    && (cap0 == KalmanCongestionHelper.BASE_CONTACT_BULK_CAP)
+                    && (utilHigh > 0.0);
+            check(ok, "Test30: KalmanCongestionHelper + KFCong{SnW,ProphetV2} replication & utility",
+                    String.format("cap0=%d util=%.3f", cap0, utilHigh));
+        } catch (Exception e) {
+            e.printStackTrace();
+            check(false, "Test30: KalmanCongestionHelper + KFCong{SnW,ProphetV2} replication & utility", e.toString());
+        } finally {
+            SimScenario.reset(); ConnectivityGrid.reset(); DTNHost.reset(); Message.reset();
+            NetworkInterface.reset(); MovementModel.reset();
+        }
+    }
+
     public static void main(String[] args) {
         System.out.println("=================================================================");
         System.out.println("ADTNM MOBILITY-AWARE DTNMA JAVA UNIT TEST SUITE");
@@ -1350,6 +1720,9 @@ public class DtnmaUnitTests {
         test25DeployabilityOverheadMetricsInReport();
         test26CrossSubstrateMobAndAblationPresets();
         test27CongestionAwareSnWBaseline();
+        test28UnifiedFrameworkPresetsAndKpiConservation();
+        test29LeaveOneOutMechanismAblationPresets();
+        test30KalmanCongestionBaseline();
         System.out.println("=================================================================");
         System.out.println("Results: " + passed + " passed, " + failed + " failed.");
         System.out.println("=================================================================");

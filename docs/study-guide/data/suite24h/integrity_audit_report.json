@@ -1,0 +1,127 @@
+{
+  "generated_utc": "2026-12-02T23:13:12Z",
+  "total_completed_runs": 1862,
+  "total_planned_runs_with_loo": 1862,
+  "max_crit_fate_err": 0.0,
+  "max_bulk_fate_err": 0.0,
+  "max_energy_cons_err_J": 0.0001000002957880497,
+  "nan_counts_primary_kpis": {
+    "field_alive_end": 0,
+    "critical_delivery_prob": 0,
+    "bulk_delivery_prob": 0,
+    "unique_critical_lost": 0,
+    "field_energy_spent_total_J": 0,
+    "ms_overhead_ratio": 0
+  },
+  "provisional_stages": [],
+  "stages": [
+    {
+      "stage_dir": "s1_b10m_t120",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s1_b10m_t300",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s1_b10m_t720",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s1_b20m_t120",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s1_b20m_t300",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s1_b20m_t720",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s1_b5m_t120",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s1_b5m_t300",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s1_b5m_t720",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s2_control_ablation",
+      "provisional": false,
+      "completed_runs": 152,
+      "routers": 8,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s2b_mech_ablation",
+      "provisional": false,
+      "completed_runs": 76,
+      "routers": 4,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s3_scale_250",
+      "provisional": false,
+      "completed_runs": 76,
+      "routers": 4,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s3_scale_500",
+      "provisional": false,
+      "completed_runs": 76,
+      "routers": 4,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s3_scale_60",
+      "provisional": false,
+      "completed_runs": 76,
+      "routers": 4,
+      "seeds_min": 19
+    },
+    {
+      "stage_dir": "s5_sota_baseline",
+      "provisional": false,
+      "completed_runs": 38,
+      "routers": 2,
+      "seeds_min": 19
+    }
+  ],
+  "ram_ols_slope_kb_per_node": 0.048541871757617816,
+  "ram_ols_intercept_kb": 12.683954758511842,
+  "ram_ols_r2": 0.9999911830294904
+}

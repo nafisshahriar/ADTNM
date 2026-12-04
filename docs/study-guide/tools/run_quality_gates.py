@@ -61,12 +61,11 @@ def gate2_provenance() -> Tuple[bool, str]:
     eval_txt = (GUIDE_DIR / "chapters/06_evaluation_and_results.md").read_text(encoding="utf-8")
     combined = exec_txt + "\n" + eval_txt
     required_vals = [
-        "1,216", "176", "8101..8269", "8101..8209",
-        "+18.42", "102.42", "84.00", "+3.68", "98.48%",
-        "+24.94", "+63.56", "172.8", "53.8", "0.75x",
+        "1,862", "8101..8269", "106.37", "51.95", "96.92%", "76.34%",
+        "+13.79", "+48.37", "KFCong", "202", "0.000100",
     ]
     absent = [v for v in required_vals if v not in combined]
-    return len(absent) == 0, f"checked mobility metrics tokens, missing={absent}"
+    return len(absent) == 0, f"checked suite24h metrics tokens, missing={absent}"
 
 
 def gate3_public_readme_visitor_concise() -> Tuple[bool, str]:
@@ -93,10 +92,10 @@ def gate4_mechanisms_and_scenarios() -> Tuple[bool, str]:
     ]
     total_mechs = sum(len(re.findall(r"^## Mechanism \d+:", f.read_text(encoding="utf-8"), re.M)) for f in files)
     eval_txt = (GUIDE_DIR / "chapters/06_evaluation_and_results.md").read_text(encoding="utf-8")
-    scen_checks = ["4,500 × 3,400", "10,000 × 8,000", "1,000 × 1,000", "mob_cross_substrate", "mob_scale_{60,126,250,500}", "sens_energy_{075x,135x}"]
+    scen_checks = ["s1_b10m_t300", "s2_control_ablation", "s2b_mech_ablation", "s3_scale_500", "s5_sota_baseline"]
     missing_scen = [s for s in scen_checks if s not in eval_txt]
-    ok = total_mechs == 22 and not missing_scen
-    return ok, f"mechs={total_mechs}/22, missing_scen={missing_scen}"
+    ok = total_mechs == 24 and not missing_scen
+    return ok, f"mechs={total_mechs}/24, missing_scen={missing_scen}"
 
 
 def gate5_isolated_smoke() -> Tuple[bool, str]:
@@ -115,7 +114,7 @@ def gate5_isolated_smoke() -> Tuple[bool, str]:
         ]
         subprocess.run(javac_cmd, check=True, capture_output=True)
         ut = subprocess.run(["java", "-cp", cp, "DtnmaUnitTests"], capture_output=True, text=True, check=True)
-        if "21 passed, 0 failed" not in ut.stdout:
+        if "24 passed, 0 failed" not in ut.stdout:
             return False, f"unexpected DtnmaUnitTests output: {ut.stdout[-200:]}"
 
         cfg = (ADTNM_ROOT / "scenarios/scenario_dtnma.txt").read_text(encoding="utf-8")
@@ -127,8 +126,12 @@ def gate5_isolated_smoke() -> Tuple[bool, str]:
         )
         met_rep = (tp / "rep" / "Dtnma_Benchmark_DtnmaMetricsReport.txt").read_text(encoding="utf-8")
         aud_rep = (tp / "rep" / "Dtnma_Benchmark_DtnmaAuditReport.txt").read_text(encoding="utf-8")
-        ok = ("shield_decisions_total:" in met_rep and "traceable_ari_ratio: 1.0000" in aud_rep)
-        return ok, "isolated compile + 21/21 tests + smoke DtnmaMetricsReport & 1.0000 ARI verified"
+        ok = (
+            "shield_decisions_total:" in met_rep
+            and "critical_creation_rejected:" in met_rep
+            and "traceable_ari_ratio: 1.0000" in aud_rep
+        )
+        return ok, "isolated compile + 24/24 tests + smoke DtnmaMetricsReport & 1.0000 ARI verified"
 
 
 def gate6_visuals_and_pdfs() -> Tuple[bool, str]:
@@ -150,11 +153,11 @@ def gate6_visuals_and_pdfs() -> Tuple[bool, str]:
         p1, t1 = d1.page_count, len(d1.get_toc())
         p2, p3 = d2.page_count, d3.page_count
     ok = (
-        len(svgs) == 13 and len(mmds) == 13 and len(pngs) == 21
+        len(svgs) == 13 and len(mmds) == 13 and len(pngs) == 19
         and len(ann_shots) >= 4 and not unreferenced
-        and p1 >= 20 and t1 >= 15 and 1 <= p2 <= 2 and p3 == 1
+        and p1 >= 25 and t1 >= 15 and 1 <= p2 <= 2 and p3 == 1
     )
-    return ok, f"svgs={len(svgs)}/13, mmds={len(mmds)}/13, pngs={len(pngs)}/21, unref={unreferenced}, pdf=({p1}[toc={t1}], {p2}, {p3})"
+    return ok, f"svgs={len(svgs)}/13, mmds={len(mmds)}/13, pngs={len(pngs)}/19, unref={unreferenced}, pdf=({p1}[toc={t1}], {p2}, {p3})"
 
 
 def gate7_banned_words() -> Tuple[bool, str]:
@@ -166,6 +169,8 @@ def gate7_banned_words() -> Tuple[bool, str]:
     scan_paths = collect_authored_md() + [
         ADTNM_ROOT / "CLAIMS_LEDGER.md",
         ADTNM_ROOT / "SEED_ROLES.md",
+        ADTNM_ROOT / "docs/ARCHITECTURE_AND_MECHANISM_SPEC.md",
+        ADTNM_ROOT / "tools/README.md",
         *(sorted((GUIDE_DIR / "figures/mmd").glob("*.mmd"))),
         *(sorted((GUIDE_DIR / "figures/svg").glob("*.svg"))),
     ]
@@ -195,7 +200,7 @@ def main() -> None:
         ("Gate 1: Link Integrity", gate1_links),
         ("Gate 2: Provenance & Mobility Findings Match", gate2_provenance),
         ("Gate 3: Visitor MIT/WIP/Authors README Cleanliness", gate3_public_readme_visitor_concise),
-        ("Gate 4: 22 Mechanisms & Scenario Specs", gate4_mechanisms_and_scenarios),
+        ("Gate 4: 24 Mechanisms & Scenario Specs", gate4_mechanisms_and_scenarios),
         ("Gate 5: Live Isolated Execution", gate5_isolated_smoke),
         ("Gate 6: Diagrams, Empirical Plots, HTML & Verified PDFs", gate6_visuals_and_pdfs),
         ("Gate 7: Prohibited Vocabulary Check", gate7_banned_words),

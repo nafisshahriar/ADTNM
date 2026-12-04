@@ -70,6 +70,12 @@ public class DtnmaConfig {
     public double mobLongIctSec = 180.0;
     public String mobAblationMode = "JOINT";
 
+    // Leave-one-out mechanism toggles (default true = Full M2-Mob)
+    public boolean enableShortContactCap = true;
+    public boolean enableDenseClusterCap = true;
+    public boolean enablePeerBackpressure = true;
+    public boolean enableEnergyFloor = true;
+
     public DtnmaConfig() {}
 
     public DtnmaConfig(DtnmaConfig o) {
@@ -103,6 +109,11 @@ public class DtnmaConfig {
         this.mobShortContactSec = o.mobShortContactSec;
         this.mobLongIctSec = o.mobLongIctSec;
         this.mobAblationMode = o.mobAblationMode;
+
+        this.enableShortContactCap = o.enableShortContactCap;
+        this.enableDenseClusterCap = o.enableDenseClusterCap;
+        this.enablePeerBackpressure = o.enablePeerBackpressure;
+        this.enableEnergyFloor = o.enableEnergyFloor;
     }
 
     /**
@@ -216,6 +227,10 @@ public class DtnmaConfig {
         if (params.containsKey("mobAblationMode")) {
             mobAblationMode = params.get("mobAblationMode").trim().toUpperCase();
         }
+        enableShortContactCap = parseBool(params, "enableShortContactCap", enableShortContactCap);
+        enableDenseClusterCap = parseBool(params, "enableDenseClusterCap", enableDenseClusterCap);
+        enablePeerBackpressure = parseBool(params, "enablePeerBackpressure", enablePeerBackpressure);
+        enableEnergyFloor = parseBool(params, "enableEnergyFloor", enableEnergyFloor);
     }
 
     private void applySettings(Settings s) {
@@ -253,6 +268,10 @@ public class DtnmaConfig {
         if (s.contains("mobShortContactSec")) mobShortContactSec = s.getDouble("mobShortContactSec");
         if (s.contains("mobLongIctSec")) mobLongIctSec = s.getDouble("mobLongIctSec");
         if (s.contains("mobAblationMode")) mobAblationMode = s.getSetting("mobAblationMode").trim().toUpperCase();
+        if (s.contains("enableShortContactCap")) enableShortContactCap = s.getBoolean("enableShortContactCap");
+        if (s.contains("enableDenseClusterCap")) enableDenseClusterCap = s.getBoolean("enableDenseClusterCap");
+        if (s.contains("enablePeerBackpressure")) enablePeerBackpressure = s.getBoolean("enablePeerBackpressure");
+        if (s.contains("enableEnergyFloor")) enableEnergyFloor = s.getBoolean("enableEnergyFloor");
     }
 
     public void clampSafeBounds() {

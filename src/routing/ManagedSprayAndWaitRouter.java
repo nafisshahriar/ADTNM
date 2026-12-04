@@ -103,7 +103,7 @@ public class ManagedSprayAndWaitRouter extends SprayAndWaitRouter implements Dtn
         msg.setTtl(this.msgTtl);
         boolean isCrit = DtnmaRouter.isCriticalMessage(msg);
         int copies = isCrit
-                ? DtnmaRouter.DEFAULT_CRITICAL_QUOTA
+                ? this.initialNrofCopies
                 : this.agent.getEffectiveBulkSprayQuota(this.initialNrofCopies);
         msg.addProperty(MSG_COUNT_PROPERTY, copies);
         addToMessages(msg, true);
@@ -224,7 +224,7 @@ public class ManagedSprayAndWaitRouter extends SprayAndWaitRouter implements Dtn
                     ? (int) Math.ceil(beforeCopies / 2.0)
                     : Math.max(1, beforeCopies - 1);
             int cap = DtnmaRouter.isCriticalMessage(msg)
-                    ? DtnmaRouter.DEFAULT_CRITICAL_QUOTA
+                    ? this.initialNrofCopies
                     : this.agent.getEffectiveBulkSprayQuota(this.initialNrofCopies);
             if (!DtnmaRouter.isCriticalMessage(msg) && beforeCopies > cap) {
                 afterCopies = Math.max(1, (int) Math.ceil(cap / 2.0));

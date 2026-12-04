@@ -1,299 +1,109 @@
-# Chapter 4a: Mechanisms 01–06 — Telemetry, Queueing & Control Profiles
+# Chapter 4a: Mechanisms 01–06 — Telemetry, Beacons, Buffers & Profiles
 
-> **Series:** Part 1 of 4 (`04a`–`04d`) covering ADTNM mechanisms across telemetry, priority queuing, rules, safety shields, substrate adapters, mobility coordination, and reporting.  
-> Every mechanism uses the standardized **11-part specification template**.
-
-> [!TIP] INTUITION
-> Think of Mechanisms `01–06` as the **sensorium and gearbox** of an autonomous vehicle: `EddTelemetrySampler` measures speed, contact dynamics, queue fill, and battery time-to-depletion, the `4`-tier forwarding & ACK-first eviction engine protects emergency payloads (`CRIT_`) while shedding stale duplicates, ingress locks brake `BULK_` arrivals early, and `P0..P7` shifts the vehicle cleanly across `8` vetted gears.
-
-> [!IMPORTANT] FORMAL / CODE
-> Every mechanism below enforces **hard capacity invariance** (`maxOvershoot = 1`), single-pass $O(N)$ priority forwarding (`DtnmaRouter.java:221-245`), and ACK-first critical-safe eviction (`DtnmaAgent.java:789-818`).
-
-> [!WARNING] GOTCHA / PITFALL
-> `DtnmaDecisionReport` aggregates harmless ACKed duplicate evictions together with live `CRIT_` drops (`53` in the 1 h smoke test vs `0` un-ACKed `unique_critical_lost` in `DtnmaMetricsReport`).
-
-> [!NOTE] RESEARCHER NOTE
-> Cross-substrate tests (`mob_cross_substrate.txt`, `n = 19` seeds) verify that Tier 1–3 priority protection and resource coordination eliminate `unique_critical_lost` (`70.8–124.0 -> 0.0`) across four distinct forwarding substrates without altering their native routing tables.
+> **Series:** Part 1 of 4 (`04a`–`04d`). Covers Layer 2/3 foundations: Agent–Adapter split, `15` EDD telemetry indicators, `16 B` quantized contact beacons, `5`-tier buffer eviction & critical eviction locks, incoming byte-budget reservation, and `P0–P7` management profiles.
 
 ---
 
-## Mechanism 01: Agent–Manager Architectural Split & Multi-Timescale Overlay
+## Mechanism 01: Autonomic Agent & Substrate-Adapter Split
 
 ### 1. Purpose & Problem Solved
-Decouples node-local operational survival (`DtnmaAgent`) from supervisory campaign orchestration (`Manager` host), resolving the control-loop delay wall in Delay/Disruption-Tolerant Networks (DTNs) where Manager round trips span hundreds to thousands of seconds.
+Decouples *management semantics* (`DtnmaAgent`) from *protocol-specific bundle forwarding* (`Managed*Router`). A single bug fix, policy rule update, or reporting enhancement applies instantaneously across Spray-and-Wait, PRoPHETv2, MaxProp, and Epidemic without duplicating safety or energy code inside four routing classes.
 
-### 2. Design Alternatives Considered
-- **Pure centralized polling (`SNMP` style):** Rejected; Manager commands arrive stale after transient surges terminate (in `Env 1 Stress`, unicast `M1-Remote` collapses to `50.07%` during `Event C`).
-- **Pure static guards (`M0b-Static`, `M0e-25`):** Avoids control messaging complexity, yet either exhausts field batteries (`54.95/126` alive on `M0b`) or over-throttles bulk delivery (`62.11%` on `M0e-25` vs `70.18%` on `M2-Mob`).
-- **Selected hybrid split (RFC 9675-inspired):** Fast local autonomy (`1.0 s` cadence via `M2_MOBILITY_AWARE` or `SRL`) handles immediate contact/energy dynamics, while optional Manager downlinks (`CTRL_UPDATE_*`) inject time-bounded configuration overlays.
+### 2. Design & Execution Lifecycle
+- **Per-Host Ownership:** Every managed router instance owns one private `DtnmaAgent` (`DtnmaAgent.java`, `1,046` non-comment LOC) paired with an `EddTelemetrySampler` (`365` LOC) and `DtnmaSafetyShield` (`211` LOC).
+- **Zero Duplicate Routing Tables:** Inside all four `Managed*Router` adapters, `eddSampler.setTrackDeliveryPreds(false)` disables ADTNM's internal PRoPHET table so Layer 2 never builds covert routing heuristics behind Layer 1's back.
+- **Tick Execution (`DtnmaAgent.evaluate()`):** Synchronized at `1.0 s` intervals (`EVAL_INTERVAL = 1.0`). Evaluates either `M2_MOBILITY_AWARE` closed-form rules, `M2_AUTONOMIC_SRL` priority-scanned text rules, or `M1_REMOTE_ONLY` overlay tracking, then enforces the `S1–S4` Safety Shield bitmask and updates `DtnmaAuditReport` metrics.
 
-### 3. Architecture & Data Flow
-`Manager` hosts inject `CTRL_UPDATE_` bundles -> Carried opportunistically over The ONE contacts -> Intercepted cleanly in `DtnmaAgent.applyDownlinkControlBundle` -> Upserted into the local `StateBasedRule` table (overlay slot) and evaluated during autonomic ticks.
-
-### 4. Inputs & Configuration
-`DtnmaConfig` flags in `DtnmaConfig.java`: `managementMode` (`M0_STATIC`, `M1_REMOTE_ONLY`, `M2_AUTONOMIC_SRL`, `M2_MOBILITY_AWARE`), `interventionTier`, `beaconRefreshInterval`, `densityAdaptiveBeacons`.
-
-### 5. Algorithm & Exact Math / Equations
-- Effective rule priority $P_{\text{eff}}(r) = P_{\text{overlay}}(r)$ when active downlink overlay has not expired (`now <= expireTime`), superseding static rules at priority `<= 99`.
-- Control Age of Information: $\text{AoI}(t) = t - t_{\text{last\_uplink\_rx}}$, logged per `10.0 s` sample window (`AOI_SAMPLE_INTERVAL_SEC`).
-
-### 6. Code Anchors
-- `src/routing/DtnmaAgent.java:634-733` (`evaluateAutonomyEngine`), `:1200-1323` (`applyDownlinkControlBundle`, `upsertDownlinkOverlayRule`)
-- `src/routing/DtnmaConfig.java:1-90`
-
-### 7. Outputs, Telemetry & Logs
-`DtnmaAuditReport` `active_ari` traces remote overlays; `DtnmaMetricsReport` records `downlink_t90_sec`, `aoi_mean_sec`, `aoi_p95_sec`, `aoi_peak_sec`, and `# WAVE_ADOPTION_CDF`.
-
-### 8. Edge Cases, Failure Modes & Safeguards
-Downlink bundles expire automatically if `t > t_rx + ttlSec`; corrupt payloads missing valid rule syntax are ignored cleanly without clearing static local `SRL` safety rules.
-
-### 9. Worked Mini-Example
-In `M1-Remote`, delayed Manager `CTRL_UPDATE_THROTTLE` bundles lag behind short bursts, whereas `M2-SRL` and `M2-Mob` react within `1.0 s` locally.
-
-### 10. Status Label & Evolution
-`Implemented+tested` (`v1.0-freeze`). Earlier prototypes lacked per-wave CDF adoption logging (`# WAVE_ADOPTION_CDF` added prior to freeze).
-
-### 11. Supervisor Rationale
-Directly operationalizes **RFC 9675 Sec 3** (asynchronous autonomy). Limitation: Manager campaigns in `v1.0` are schedule-driven rather than dynamically synthesized from uplink telemetry.
+### 3. Code Anchors & Verification
+- [`src/routing/DtnmaAgent.java`](../../../src/routing/DtnmaAgent.java) | [`src/routing/DtnmaManagedRouter.java`](../../../src/routing/DtnmaManagedRouter.java)
+- Unit tests: `Test8`, `Test13`, `Test26` in [`tests/DtnmaUnitTests.java`](../../../tests/DtnmaUnitTests.java).
 
 ---
 
-## Mechanism 02: Externally Defined Data (`EDD`) Telemetry Sampler (`15` Indicators)
+## Mechanism 02: Strongly-Typed `15`-Feature EDD Telemetry Vector
 
 ### 1. Purpose & Problem Solved
-Provides a uniform, router-independent `15`-element numerical telemetry suite (buffer, critical pressure, density, speed, energy/drain, neighbor beacons, contact duration, ICT, encounter rate, and energy TTD), preventing heterogeneous routers from inventing incompatible internal congestion signals.
+Standard reactive routers see only instantaneous buffer occupancy. [`EddTelemetrySampler.java`](../../../src/routing/EddTelemetrySampler.java) samples and EWMA-smooths **15 standardized Externally Defined Data (`EDD`)** indicators across buffer, energy, neighbor, and contact-lifecycle subsystems (`0.5 s` minimum stride).
 
-### 2. Design Alternatives Considered
-- **Router-private counters:** Breaks portability; every rule file would require router-specific Java bindings.
-- **Raw instantaneous queue readings:** Noisy under rapid bundle arrivals/departures, causing profile chatter.
-- **Selected EWMA + sliding-window EDD sampler:** Smooths short bursts while keeping deterministic state vectors across routers.
+### 2. Complete `15`-EDD Catalog & Exact Equations
 
-### 3. Architecture & Data Flow
-Every `30 s` -> `EddTelemetrySampler.sampleAndCompute(host, managedRouter, now)` queries `getBufferOccupancyRatio()`, `getCriticalOccupancyRatio()`, `getEnergySoc()`, `getConnections()`, host speed from coordinates, and neighbor `16 B` beacons -> stores `double[11]` indexed by `EDD_*` constants.
+| # | EDD Constant (`EddTelemetrySampler`) | Meaning & Exact Computation |
+|---|---|---|
+| 1 | `EDD_QUEUE_RATIO` ($Q$) | Instantaneous buffer fill ratio: `(B_max - B_free) / B_max` in `[0, 1]`. |
+| 2 | `EDD_CRIT_QUEUE_RATIO` ($Q_{\text{crit}}$) | Cached $O(1)$ occupancy of un-ACKed `CRITICAL_` / `CTRL_` bytes over `B_max` (`getCachedCriticalOccupancyRatio()`). |
+| 3 | `EDD_QUEUE_DRIFT` ($\dot{Q}$) | EWMA queue velocity (`ALPHA_DRIFT = 0.30`): `(Q_t - Q_{t-dt}) / dt` clamped to `[-0.25, +0.25] s^-1`. |
+| 4 | `EDD_NODE_DENSITY` | Distinct peer count seen over active links plus `5`-min (`300 s`) sliding encounter window. |
+| 5 | `EDD_ACTIVE_CONNECTIONS` | Live up-link count (`host.getConnections().size()`). |
+| 6 | `EDD_NODE_SPEED` ($v$) | EWMA universal kinematic speed (`ALPHA_SPEED = 0.25`) from 2D location deltas. |
+| 7 | `EDD_ENERGY_SOC` ($\text{SoC}$) | Normalized battery reserve `E_curr / E_init` in `[0, 1]`. |
+| 8 | `EDD_ENERGY_DRAIN` ($\dot{E}$) | EWMA non-negative discharge rate (`ALPHA_DRAIN = 0.20`) in `SoC/s`. |
+| 9 | `EDD_NEIGHBOR_MIN_QUEUE` | Lowest advertised queue occupancy across connected managed peers (from `16 B` beacons). |
+| 10 | `EDD_NEIGHBOR_QUEUE_GRAD` | Local queue minus `EDD_NEIGHBOR_MIN_QUEUE`. |
+| 11 | `EDD_DEST_PROB` | Peer/destination encounter predictability (used only by standalone `DtnmaRouter`; disabled in `Managed*` adapters). |
+| 12 | `EDD_ENCOUNTER_RATE` | EWMA sliding encounter arrival rate (`contacts/min` over `300 s` window, `ALPHA_MOBILITY = 0.30`). |
+| 13 | `EDD_CONTACT_DURATION_MEAN` | EWMA completed link duration (`max(0.5 s, t_down - t_up)`, default `20.0 s` cold-start). |
+| 14 | `EDD_INTER_CONTACT_TIME` (`ictEff`) | $\max(\text{ICT}_{\text{EWMA}}, t_{\text{now}} - t_{\text{last}})$ while disconnected (default `60.0 s` cold-start). |
+| 15 | `EDD_ENERGY_TTD_RATIO` | $\text{clamp}\big((\text{SoC}/\dot{E}) / H_{\text{rem}},\ 0,\ 2\big)$, where $H_{\text{rem}} = \text{mobHorizonSec}$ if $>0$, else $\max(600, t_{\text{end}}-t)$. |
 
-### 4. Inputs & Configuration
-Configured via `dtnmaTelemetryIntervalSec` (`30.0 s`). Hard-coded constants (`EddTelemetrySampler.java:26-44`): `ALPHA_DRIFT = 0.30`, `ALPHA_SPEED = 0.25`, `DENSITY_WINDOW_SEC = 300.0`, `P_INIT = 0.75`, `DEFAULT_BETA = 0.25`, `DEFAULT_GAMMA = 0.98`, `SECONDS_IN_TIME_UNIT = 30.0`.
-
-### 5. Algorithm & Exact Math / Equations
-- `EDD_QUEUE_RATIO` ($Q \in [0,1]$) = $(B_{\text{total}} - B_{\text{free}}) / B_{\text{total}}$
-- `EDD_CRIT_QUEUE_RATIO` ($Q_c \in [0,1]$) = $\sum_{m \in \text{CRIT}} |m| / B_{\text{total}}$
-- `EDD_QUEUE_DRIFT`: $\Delta Q_t = \alpha_d (Q_t - Q_{t-1}) + (1 - \alpha_d)\Delta Q_{t-1}$, $\alpha_d = 0.30$
-- `EDD_NODE_DENSITY`: count of distinct peers seen within sliding `[now - 300.0 s, now]` window
-- `EDD_ACTIVE_CONNECTIONS`: current open `Connection` count; `EDD_NODE_SPEED`: EWMA speed ($\alpha_s = 0.25$)
-- `EDD_ENERGY_SOC` ($E \in [0,1]$) = $\text{clamp}(E_{\text{rem}} / E_{\text{init}})$; `EDD_ENERGY_DRAIN`: EWMA battery depletion rate (drives `EDD_ENERGY_TTD_RATIO` in `M2_MOBILITY_AWARE`).
-- `EDD_NEIGHBOR_MIN_QUEUE` ($Q_{\text{nbr}}^{\min}$), `EDD_NEIGHBOR_QUEUE_GRAD` = $Q - Q_{\text{nbr}}^{\min}$, and `EDD_DEST_PROB` ($P_{\text{dest}} \in [0,1]$ encounter table).
-
-### 6. Code Anchors
-- `src/routing/EddTelemetrySampler.java:26-36` (11 `EDD_*` constants), `:140-320` (`sampleAndCompute`, `getEddValue`, `getMobilityClass`)
-
-### 7. Outputs, Telemetry & Logs
-All primary state variables are logged verbatim per decision epoch inside columns `5–11` of `DtnmaAuditReport` (`Q, CritQ, dQ, Dens, Con, SoC, ...`).
-
-### 8. Edge Cases, Failure Modes & Safeguards
-Empty buffers (`B_total <= 0`) safely return `0.0`. Mobility class (`getMobilityClass`) maps `< 2.2 m/s -> 0` (slow), `2.2–9.5 -> 1` (vehicular), `>= 9.5 m/s` or `interfaces > 1 -> 2` (fast/multi-radio).
-
-### 9. Worked Mini-Example
-In an urban congestion surge, `EddTelemetrySampler` reports `Q = 0.9192`, `CritQ = 0.0056`, `dQ = 0.0084`, `Dens = 15.0`, `SoC = 0.9228`. Notice `VDTN_SURGE_THROTTLE` prints `0.92` and `0.01` rounded in audit explanations while comparing exact `double` values (`0.9192 >= 0.88`, `0.00839 >= 0.008`).
-
-### 10. Status Label & Evolution
-`Implemented+tested` (`15` EDDs across rules, Safety Shield, and `M2_MOBILITY_AWARE`).
-
-### 11. Supervisor Rationale
-Translates RFC 9675 EDD telemetry cleanly across 4 heterogeneous routers.
+![Closed-Loop Control Pipeline (15 EDDs to Profile)](../figures/svg/fig04_edd_to_profile_pipeline.svg)
 
 ---
 
-## Mechanism 03: Four-Tier Forwarding Priority & ACK-First Eviction Order
+## Mechanism 03: Quantized `16 B` Contact Beacons & Density-Adaptive Refresh
 
 ### 1. Purpose & Problem Solved
-Guarantees critical fault bundles (`CRIT_`) and control bundles (`CTRL_`) are forwarded ahead of bulk payloads (`BULK_`), never displaced by bulk arrivals under congestion, and reclaimed automatically once `4 B` delivery ACKs confirm redundant replicas can be pruned.
+In real DTNs, a node cannot peek directly into a neighbor's private Java memory fields. Whenever two managed nodes establish a radio connection, [`DtnmaContactBeacon.java`](../../../src/routing/DtnmaContactBeacon.java) serializes only compact local health into an explicit `16`-byte control beacon.
 
-### 2. Design Alternatives Considered
-- **FIFO / Random drop:** Loses `CRIT_` payloads under congestion (`Epidemic` loses `109.6` unique critical faults on average in `mob_cross_substrate`).
-- **2-tier Crit vs Bulk without ACK awareness:** Keeps dead critical duplicates clogged in RAM, choking subsequent fresh traffic.
-- **Selected `4`-tier $O(N)$ forwarding + ACK-first critical-safe eviction:** Zero-allocation bucketed scheduling in `DtnmaRouter` paired with deterministic LRU-ACK pruning and critical protection in `DtnmaAgent.selectNextMessageToRemove`.
-
-### 3. Architecture & Data Flow
-Triggered inside `DtnmaAgent.selectNextMessageToRemove(excludeMsgBeingSent, bulkTieBreaker)` (`makeRoomForMessage`) and reused uniformly across `DtnmaRouter` and all `4` `Managed*Router` adapters, while `DtnmaRouter.getMessagesForConnected()` schedules outgoing bundles across four $O(N)$ buckets.
-
-### 4. Inputs & Configuration
-Bundle prefix classifiers (`DtnmaRouter.isCriticalMessage`), active-sending exclusion flag (`excludeMsgBeingSent`), `enablePriorityProtection` safety lock, and `deliveredAckSet` LRU (`512` IDs).
-
-### 5. Algorithm & Exact Math / Equations
-- **Forwarding Order (`DtnmaRouter`, $O(N)$ single-pass partition into `4` buckets):**
-  0. **Bucket 0 (Send First):** Critical/control bundles (`CRIT_`, `CTRL_`, `ALARM`, `TELEM_HIGH_`) with copy count `L > 1`
-  1. **Bucket 1:** Critical/control bundles with copy count `L <= 1` (direct/last-copy)
-  2. **Bucket 2:** Bulk bundles (`BULK_`, `SCIENCE_DATA_`, `TELEM_NORM_`) with `L > 1`
-  3. **Bucket 3 (Send Last):** Bulk bundles with `L <= 1`
-- **Eviction Order (`DtnmaAgent.selectNextMessageToRemove`):**
-  1. **First Choice:** Any buffered message present in `deliveredAckSet` (already-delivered critical duplicate)
-  2. **Second Choice:** Worst `BULK_` / non-critical candidate by substrate `bulkTieBreaker` (or oldest `receiveTime` FIFO fallback), skipping all `CRIT_`/`CTRL_` messages whenever `isSafetyLockEnforced()` holds (`enablePriorityProtection == true` and critical occupancy `< maxOvershoot`).
-
-### 6. Code Anchors
-- `src/routing/DtnmaRouter.java:221-245` (4-tier $O(N)$ forwarding buckets), `:532-565` (prefix classifiers)
-- `src/routing/DtnmaAgent.java:789-818` (`selectNextMessageToRemove`)
-
-### 7. Outputs, Telemetry & Logs
-`DtnmaMetricsReport` distinguishes `critical_buffer_dropped` (un-ACKed loss) vs `critical_buffer_dropped_acked` (harmless pruned replicas). **Reporting Note:** `DtnmaDecisionReport` aggregates both into `Critical Fault Messages Dropped` (`53` in `1 h` smoke vs `0` un-ACKed `unique_critical_lost` in `DtnmaMetricsReport`).
-
-### 8. Edge Cases, Failure Modes & Safeguards
-Messages currently mid-transfer (`isSending`) are skipped unless zero other candidates exist.
-
-### 9. Worked Mini-Example
-In the 1h `scenario_dtnma.txt` smoke run, redundant delivered `CRIT_` copies are safely pruned from Tier 1 (`deliveredAckSet`), resulting in `unique_critical_lost = 0`.
-
-### 10. Status Label & Evolution
-`Implemented+tested`. Replaces earlier sorting loops with single-pass bucket scan.
-
-### 11. Supervisor Rationale
-Core contributor to **`0` unique critical lost** across managed substrates.
+### 2. Wire Layout (`16` Bytes Exact)
+- `hostId` (`2 B` uint16) + `timestamp` (`4 B` uint32) + `queueRatio` (`2 B` quantized `q_u16`) + `queueDrift` (`2 B` int16) + `energySoc` (`2 B` uint16) + `nodeSpeed` (`2 B` uint16) + `mobilityClass` (`1 B` `0=ped, 1=veh, 2=tram`) + `activeDegree` (`1 B`) = **`16 B` (`WIRE_BYTES = 16`)**.
+- **Overhead Accounting & Physical TX Debit:** Emitted at contact open (rate-guarded `>= 1.0 s` per peer) and refreshed at density-adaptive intervals (`5.0 s * (1.0 + 0.1 * max(0, deg - 2))` up to `20.0 s` when `densityAdaptiveBeacons = true`). Each emission debits real simulator radio energy (`16 B / (250 kB/s) * P_tx = 57.6 uJ` at `0.90 W`) via `EnergyModel.reduceControlEnergy()`.
 
 ---
 
-## Mechanism 04: Byte-Budget Critical Reservation Guard (`maxOvershoot`)
+## Mechanism 04: `5`-Tier Buffer Eviction & Critical Eviction Lock
 
 ### 1. Purpose & Problem Solved
-Stops a buffer full of `BULK_` bundles from refusing an incoming `CRIT_` or `CTRL_` bundle if total buffer size is constrained, OR allowing critical bundles to overrun free-space limits unpredictably.
+Stock DTN FIFO or drop-oldest eviction deletes un-ACKed `CRITICAL_FAULT_` messages whenever large `BULK_` bursts arrive. ADTNM enforces both `4`-tier forwarding ordering and a `5`-tier critical-safe eviction hierarchy (`DtnmaAgent.selectNextMessageToRemove()`).
 
-### 2. Design Alternatives Considered
-- **Strict FIFO admission (`DENY_OLDEST`):** Rejects `CRIT_` whenever `freeSpace < msgSize` and existing `CRIT_` cannot make room.
-- **Unbounded overshoot:** Lets `CRIT_` bursts blow past configured node buffer RAM limits.
-- **Selected dual incoming byte reservation:** Tracks pending/active bytes and enforces an explicit critical byte reserve (`maxOvershoot`, default `1`).
+### 2. Exact Priority & Eviction Rules (`Figure 05`)
+- **Forwarding (`4` Tiers via `DtnmaRouter.sortCriticalFirst()`):**
+  `Bucket 0`: `CRIT_/CTRL_` ($L > 1$) -> `Bucket 1`: `CRIT_/CTRL_` ($L \le 1$) -> `Bucket 2`: `BULK_` ($L > 1$) -> `Bucket 3`: `BULK_` ($L \le 1$).
+- **Eviction Hierarchy (`DtnmaAgent.selectNextMessageToRemove()`):**
+  1. Redundant replicas of **already ACK-confirmed** critical/bulk messages (`isAcked(m)`) are always evicted first (`critical_buffer_dropped_acked`).
+  2. Un-ACKed `BULK_` bundles (selected via tie-breaker comparator such as `MaxPropComparator` or oldest arrival).
+  3. **Critical Eviction Lock:** Whenever `enablePriorityProtection == true`, un-ACKed live `CRITICAL_FAULT_` bundles are skipped (`unique_critical_lost == 0.0` across all `684` managed `3x3` runs).
+  4. Only if an entire buffer holds un-ACKed live criticals and safety lock is disabled would the oldest critical be eligible (`Test7` verifies full-buffer overshoot prevention).
 
-### 3. Architecture & Data Flow
-Executes in `evaluateCheckReceiving` (`DtnmaAgent.java:954-1003` and `DtnmaRouter.java:411-474`) before `makeRoomForMessage`.
-
-### 4. Inputs & Configuration
-`dtnmaMaxOvershootCount` (default `1` byte/packet margin or configurable via `DtnmaConfig`), node `bufferSize`, `reservedBytes` across active incoming transfers.
-
-### 5. Algorithm & Exact Math / Equations
-Incoming bundle $m$:
-- If `BULK_`: reject with `DENIED_NO_SPACE` unless evicting only `BULK_` + `ACKed CRIT_` yields `>= |m|` bytes (`un-ACKed CRIT_` + `CTRL_` bytes protected!).
-- If `CRIT_` / `CTRL_`: permit eviction of lower-priority tiers; clamp total overshoot against `bufferSize` within `maxOvershoot` boundary.
-
-### 6. Code Anchors
-- `src/routing/DtnmaRouter.java:411-474`
-- `src/routing/DtnmaAgent.java:954-1003`
-
-### 7. Outputs, Telemetry & Logs
-Logs rejections into `DtnmaMetricsReport` (`crit_rejected_src`, `bulk_rejected_src`). Zero `CRIT_` overshoot violations verified in `DtnmaUnitTests`.
-
-### 8. Edge Cases, Failure Modes & Safeguards
-`Test7` & `Test8` in `DtnmaUnitTests.java` explicitly verify 100%-critical full buffer boundary: accepts 0 overshoot past limit while guaranteeing exact capacity reservation.
-
-### 9. Worked Mini-Example
-Node has `5 MB` RAM: `4.8 MB` is `BULK_` and `0.2 MB` is `CRIT_`. A new `300 KB` `CRIT_` bundle triggers immediate `BULK_` eviction; conversely, a new `300 KB` `BULK_` bundle arriving into `4.9 MB CRIT_` is rejected immediately (`DENIED_NO_SPACE`).
-
-### 10. Status Label & Evolution
-`Implemented+tested` (`v1.0-freeze`).
-
-### 11. Supervisor Rationale
-Prevents priority inversion at ingress without requiring separate physical queues.
+![4-Tier Forwarding & Eviction Hierarchy](../figures/svg/fig05_priority_queue_and_eviction.svg)
 
 ---
 
-## Mechanism 05: Three-Level Ingress Admission Control (`INGRESS_`)
+## Mechanism 05: Incoming Byte-Budget Reservation Guard
 
 ### 1. Purpose & Problem Solved
-Slows or stops low-priority `BULK_` traffic at the gateway or transit node *before* congestion propagates downstream and drains peer batteries.
+Fixes a subtle concurrency leak in The ONE where multiple simultaneous incoming transfers check `getFreeBufferSize()` concurrently and collectively overflow physical buffer memory (`max_buffer_occupancy > 1.0`).
 
-### 2. Design Alternatives Considered
-- **Always accept all bundles:** Allows bulk relays to flood stressed neighborhoods until buffers overflow and nodes die (`M0b` = `54.1/126` alive).
-- **Selected 3-mode discrete actuator (`ControlAction` `0/1/2`):** Separates external relay intake throttling (`Mode 1`) from complete local bulk emergency hold (`Mode 2`).
-
-### 3. Architecture & Data Flow
-Profile `P0..P7` sets `ingressMode` in `DtnmaAgent`; every new `createNewMessage` and incoming `receiveMessage` checks `ingressMode` before admission.
-
-### 4. Inputs & Configuration
-`ControlAction.java:21-38`:
-- `0` = `INGRESS_ACCEPT_ALL`
-- `1` = `INGRESS_THROTTLE_BULK` (reject new transit `BULK_` while admitting local critical & control)
-- `2` = `INGRESS_CRITICAL_ONLY` (reject *all* `BULK_` creations and transit relays)
-
-### 5. Algorithm & Exact Math / Equations
-```java
-if (!isCritOrCtrl(m)) {
-  if (ingressMode == 2) return DENIED_POLICY;
-  if (ingressMode == 1 && isTransitRelay(m)) return DENIED_POLICY;
-}
-```
-
-### 6. Code Anchors
-- `src/routing/ControlAction.java:21-38`
-- `src/routing/DtnmaPolicyProfile.java:23-32`
-- `src/routing/DtnmaAgent.java:965-990`
-
-### 7. Outputs, Telemetry & Logs
-`bulk_rejected_src` counters in `DtnmaMetricsReport`; `stale_throttle_nodesec` tracks node-seconds spent in `ingressMode > 0` *after* an event window ends.
-
-### 8. Edge Cases, Failure Modes & Safeguards
-`CRIT_` and `CTRL_` bundles bypass ingress locks in every mode (`0, 1, 2`), preserving emergency reachability even under `P0` emergency hold.
-
-### 9. Worked Mini-Example
-Under `M0c` (static pre-installed throttle guard) in Benign traffic, keeping `ingressMode > 0` unnecessarily cuts `bulk_delivery_prob` to `53.9%`; `M2` only enters `ingressMode = 1` (`P1`) during surges (`VDTN_SURGE_THROTTLE`) and restores `0` (`P4`/`P2`) when queues clear, achieving **`82.0%`** benign bulk (`+28.13 pp`, `H4`).
-
-### 10. Status Label & Evolution
-`Implemented+tested` (`v1.0-freeze`). Tier 2 gains on Epidemic (`14.5 -> 125.9` alive) come chiefly from Mechanisms `05 + 09` rather than replica caps (`Tier 3`).
-
-### 11. Supervisor Rationale
-Proves traffic shaping at ingress yields `~100%` of the survival benefit without rewriting substrate routing tables.
+### 2. Exact Computation (`DtnmaRouter.computeReservedIncomingBytes`)
+Before accepting any new created or incoming message (`prepareRoomForNewMessage()`, `canAcceptIncomingMessage()`), ADTNM sums remaining un-received bytes across all active incoming connections (`receiving`) plus in-flight local creations, adding `reservedBytes` to `msg.getSize()`. If `needed > B_max` and critical reclamation cannot free bulk/ACKed space, bulk creation or transfer is rejected cleanly (`max_buffer_occupancy <= 1.0000` verified in `Test7`).
 
 ---
 
-## Mechanism 06: Discrete `8`-Tuple Control Profile Catalog (`P0–P7`)
+## Mechanism 06: Eight Discrete Management Intent Profiles (`P0–P7`)
 
 ### 1. Purpose & Problem Solved
-Compresses continuous, noisy actuator tuning into **`8` safety-auditable operating points** (`P0..P7`) shared identically by rule policies (`M2-SRL`), remote overlays (`M1-Remote`), and `M2_MOBILITY_AWARE` (`M2-Mob`).
+Maps continuous multi-dimensional congestion and energy conditions onto an `8`-element discrete catalog ([`DtnmaPolicyProfile.java`](../../../src/routing/DtnmaPolicyProfile.java)), enabling $O(8)$ bitmask safety verification and concise human-readable `ARI` logs.
 
-### 2. Design Alternatives Considered
-- **Continuous scalar action space (`L`, `bpRatio` separately):** Explodes verification complexity and prevents clean bitmask safety masking (`8`-bit bitmask).
-- **Selected `8`-profile enum (`DtnmaPolicyProfile`):** Enables 1-byte (`11111111`) feasibility bitmasking by the safety shield and compact `ARI` traceability.
+### 2. Profile Catalog (`NUM_ACTIONS = 8`)
 
-### 3. Architecture & Data Flow
-`DtnmaRuleParser` or `M2_MOBILITY_AWARE` selects target index `a in {0..7}` -> `DtnmaSafetyShield.enforce(...)` applies `8`-bit admissibility mask `mask[0..7]` -> Selected `DtnmaPolicyProfile` applies `(L, backpressureRatio, ingressMode, backpressureEnabled)` to adapter setters.
+| Index | Constant ARI & Name | Bulk Spray `L` | Backpressure `Δ` (`bp`) | Focus Min / Margin | Ingress Mode |
+|---|---|---:|---:|---|---|
+| **`P0`** | `ARI://DTNMA/ACT/SAFE_EMERGENCY_HOLD` (`SAFE_EMERGENCY_HOLD`) | `1` | `0.05` (`true`) | `0.60 / 0.35` | `2` (`CRITICAL_ONLY`) |
+| **`P1`** | `ARI://DTNMA/ACT/SAFE_THROTTLE_STRICT` (`SAFE_THROTTLE_STRICT`) | `2` | `0.08` (`true`) | `0.55 / 0.30` | `1` (`THROTTLE_BULK`) |
+| **`P2`** | `ARI://DTNMA/ACT/BALANCED_CONSERVATIVE` (`BALANCED_CONSERVATIVE`) | `4` | `0.10` (`true`) | `0.50 / 0.28` | `0` (`ACCEPT_ALL`) |
+| **`P3`** | `ARI://DTNMA/ACT/BALANCED_AGILE_FOCUS` (`BALANCED_AGILE_FOCUS`) | `6` | `0.12` (`true`) | `0.45 / 0.25` | `0` (`ACCEPT_ALL`) |
+| **`P4`** | `ARI://DTNMA/ACT/STANDARD_SPRAY_FOCUS` (`STANDARD_SPRAY_FOCUS`) | `6` | `0.15` (`false`) | `0.45 / 0.25` | `0` (`ACCEPT_ALL`) |
+| **`P5`** | `ARI://DTNMA/ACT/EXPLORE_AGILE_SPRAY` (`EXPLORE_AGILE_SPRAY`) | `8` | `0.15` (`true`) | `0.40 / 0.20` | `0` (`ACCEPT_ALL`) |
+| **`P6`** | `ARI://DTNMA/ACT/HIGH_SPRAY_BACKPRESSURE` | `10` | `0.15` (`true`) | `0.45 / 0.25` | `0` (`ACCEPT_ALL`) |
+| **`P7`** | `ARI://DTNMA/ACT/HIGH_SPRAY_OPEN` | `12` | `0.30` (`false`) | `0.40 / 0.20` | `0` (`ACCEPT_ALL`) |
 
-### 4. Inputs & Configuration
-Defined immutably in `src/routing/DtnmaPolicyProfile.java:23-32`:
-
-| ID | Profile Name | Copy Limit `L` | Backpressure `bp` | Ingress Mode | BP Enabled |
-|---|---|---|---|---|---|
-| **`P0`** | `SAFE_EMERGENCY_HOLD` | `1` | `0.05` | `2` (`CRIT_ONLY`) | `true` |
-| **`P1`** | `SAFE_THROTTLE_STRICT` | `2` | `0.08` | `1` (`THROTTLE_BULK`) | `true` |
-| **`P2`** | `BALANCED_CONSERVATIVE` | `4` | `0.10` | `0` (`ACCEPT_ALL`) | `true` |
-| **`P3`** | `BALANCED_AGILE_FOCUS` | `6` | `0.12` | `0` (`ACCEPT_ALL`) | `true` |
-| **`P4`** | `STANDARD_SPRAY_FOCUS` | `6` | `0.15` | `0` (`ACCEPT_ALL`) | `false` |
-| **`P5`** | `EXPLORE_AGILE_SPRAY` | `8` | `0.15` | `0` (`ACCEPT_ALL`) | `true` |
-| **`P6`** | `HIGH_SPRAY_BACKPRESSURE` | `10` | `0.15` | `0` (`ACCEPT_ALL`) | `true` |
-| **`P7`** | `HIGH_SPRAY_OPEN` | `12` | `0.30` | `0` (`ACCEPT_ALL`) | `false` |
-
-### 5. Algorithm & Exact Math / Equations
-Profile parameters gate three actuators:
-- Spray quota `L_i`: max bulk token spread per hop (`computeRelaySplit` sets `floor((nrofCopies - 1) / 2)` bounded by active profile `L`).
-- Gradient forwarding guard (`allowNonDirectBulkForward`): when `bpEnabled == true`, blocks non-destination `BULK_` relay if `Q_nbr > Q_local - bpRatio` (except direct delivery to destination).
-- Ingress mode (`ing in {0, 1, 2}`).
-
-### 6. Code Anchors
-- `src/routing/DtnmaPolicyProfile.java:23-96`
-- `src/routing/DtnmaAgent.java:1119-1159` (`allowNonDirectBulkForward`)
-- `src/routing/DtnmaRouter.java:214-226` (`computeRelaySplit`)
-
-### 7. Outputs, Telemetry & Logs
-`DtnmaAuditReport` logs `ProposedAct`, `FallbackAct`, `ExecutedAct`, and `profile_0_frac .. profile_7_frac` in `DtnmaMetricsReport`.
-
-### 8. Edge Cases, Failure Modes & Safeguards
-`P0` (`mask[0] = true`) is always admissible inside `DtnmaSafetyShield` as an unconditional emergency liveness guarantee.
-
-### 9. Worked Mini-Example
-During dense congestion (`Q = 0.9298`, `Dens = 12.0`), Shield rule `S3` sets bitmask **`11111100`** (blocking `P6, P7`), clamping execution down into safe **`P3`** (`BALANCED_AGILE_FOCUS`, `L=6`).
-
-### 10. Status Label & Evolution
-`Implemented+tested` (`v1.0-freeze`).
-
-### 11. Supervisor Rationale
-Finite discrete action bundling keeps safety verification decidable in `O(8)` bit checks while covering an order-of-magnitude span of replication aggressiveness (`L = 1..12`).
-
-## Visual Flow Diagrams (`Figures 04–05`)
-
-![EDD to Profile Closed-Loop Pipeline](../figures/svg/fig04_edd_to_profile_pipeline.svg)
-
-![Four-Tier Forwarding and ACK-First Eviction Hierarchy](../figures/svg/fig05_priority_queue_and_eviction.svg)
+Note: `P6` and `P7` are defined in the action table for completeness and unit-tested against Shield `S3`, but `M2-Mob` never proposes `P6` or `P7` in `suite24h`.

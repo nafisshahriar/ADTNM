@@ -1,86 +1,79 @@
-# Chapter 4d: Mechanisms 17–22 — Mobility Coordination, Active Modes & Reporters
+# Chapter 4d: Mechanisms 17–24 — Mobility Coordinator, Ablations, SOTA Baselines & Reporting
 
-> **Series:** Part 4 of 4 (`04a`–`04d`). Covers the closed-form mobility-aware coordinator (`M2_MOBILITY_AWARE`), active benchmark presets (`M0b`, `M0e-25`, `M1-Remote`, `M2-SRL`, ablations), the `CongestionAwareSnWRouter` baseline, and the four-stream reporting & event-cohort pipeline (`DtnmaMetricsReport`, `DtnmaRecoveryTimelineReport`, `DtnmaAuditReport`, `DtnmaDecisionReport`, plus ONE's `MessageStatsReport`).
+> **Series:** Part 4 of 4 (`04a`–`04d`). Covers `M2_MOBILITY_AWARE`, Slice-2 policy variants vs. Slice-2b 4-arm leave-one-out ablations, `KFCong` Kalman baselines, Option E1 physical energy accounting, fate-conserving `DtnmaMetricsReport`, timeline/audit logs, and `DtnmaDecisionReport`.
 
 ---
 
-## Mechanism 17: Mobility-Aware Distributed Resource Coordination (`M2_MOBILITY_AWARE`)
+## Mechanism 17: Mobility-Aware Distributed Resource Coordinator (`M2_MOBILITY_AWARE`)
 
 ### 1. Purpose & Problem Solved
-Static congestion/energy rules cannot adapt jointly across sparse vehicular, commuter, and disaster-relief mobility regimes: short contact durations waste burst spray tokens on partial transfers, long inter-contact times (`ICT`) demand earlier queue surge warnings, and unsustainable discharge relative to remaining mission time threatens premature battery blackout.
+Declarative urban rules (`rules_vdtn.txt`) key cluster throttling on near-stationary speed (`EDD_NODE_SPEED < 2.0 m/s`), missing congested moving traffic and brief encounters. [`DtnmaAgent.evaluateMobilityAwareController()`](../../../src/routing/DtnmaAgent.java#L793-L864) replaces speed brittle rules with a closed-form local cascade over buffer, battery, contact duration (`durMean`), effective `ICT` (`ictEff`), and encounter rate (`encRate`).
 
-### 2. Coordination Law (`DtnmaAgent.evaluateMobilityAwareController`)
-Every `1.0 s` evaluation tick, each node computes:
-- `ttdRatio = eddSampler.getEnergyTtdRatio(config.mobHorizonSec)` (estimated time-to-depletion normalized by evaluation horizon)
-- `durMean = eddSampler.getContactDurationMeanSec()`, `ictEff = eddSampler.getEffectiveInterContactTimeSec()`, `encRate = eddSampler.getEncounterRatePerMin()`
-- ICT-scaled surge threshold:
+### 2. Coordination Equations & Priority Cascade (`DtnmaAgent.java:818-863`)
+Every `1.0 s` evaluation step:
+- ICT-scaled queue surge threshold:
   $$\theta_Q = \text{useBuf} \ ? \ \text{clamp}\!\left(0.88 - 0.10 \cdot \min\!\left(1.0,\ \frac{\text{ictEff}}{\max(30.0,\ \text{mobLongIctSec})}\right),\ 0.78,\ 0.88\right) : 0.88$$
-
-Priority cascade before Safety Shield filtering (`DtnmaAgent.java:588-615`):
-1. Critical pressure (`critQ >= 0.50`), depleted battery (`soc < shieldEnergyMin`), or energy-horizon critical (`useEnergy && soc < 0.45 && ttdRatio < mobTtdCritRatio`) -> Profile `P0` (`SAFE_EMERGENCY_HOLD`: `L=1`, `ing=2`).
-2. Energy-horizon warning throttle (`useEnergy && soc < 0.55 && ttdRatio < ttdThrottle`) or ICT-adjusted queue surge (`useBuf && q >= theta_Q && dq >= 0.008`) -> Profile `P1` (`SAFE_THROTTLE_STRICT`: `L=2`, `ing=1`).
-3. Energy-horizon cap (`useEnergy && soc < 0.70 && ttdRatio < mobTtdWarnRatio`), short-contact cap (`useRep && durMean < mobShortContactSec && q >= 0.55`), or dense cluster congestion (`q >= 0.75 && dens >= 5.0`) -> Profile `P2` (`BALANCED_CONSERVATIVE`: `L=4`, `ing=0`).
-4. Sparse long-contact boost (`useRep && durMean >= 25.0 && encRate < 1.5 && q < 0.60 && (!useEnergy || ttdRatio >= 1.25)`) -> Profile `P5` (`EXPLORE_AGILE_SPRAY`: `L=8`, `ing=0`).
-5. Nominal balanced -> Profile `P3` (`BALANCED_AGILE_FOCUS`: `L=6`, `ing=0`, `bpEnabled=true`).
-
-Every proposal passes through `safetyShield.enforce(proposed, 0, eddSampler, ruleDatabase)` before actuating knobs and recording exact `ARI://DTNMA/MOB/*` or `ARI://DTNMA/SHIELD/*` provenance.
-
-### 3. Single-Module Ablations
-`DtnmaConfig.mobAblationMode` isolates each component strictly via dedicated preset routers:
-- `DtnmaM2MobRouter` (`JOINT`): enables energy-horizon, ICT buffer, and contact-duration replication terms simultaneously.
-- `DtnmaM2MobEnergyOnlyRouter` (`ENERGY_ONLY`): isolates energy time-to-depletion (`ttdRatio`) gating.
-- `DtnmaM2MobBufferOnlyRouter` (`BUFFER_ONLY`): isolates ICT-scaled buffer surge thresholds ($\theta_Q$).
-- `DtnmaM2MobReplicaOnlyRouter` (`REPLICA_ONLY`): isolates contact-duration replica caps and sparse-contact boosts.
+- Descending condition cascade (each branch gated by both `mobAblationMode` flags `useEnergy`/`useBuf`/`useRep` and explicit leave-one-out config toggles):
+  1. **Critical Hold (`P0`, `ARI://DTNMA/MOB/ENERGY_CRIT_HOLD`):** `critQ >= 0.50`, OR (`enableEnergyFloor && soc < 0.20`), OR (`useEnergy && enableEnergyFloor && soc < 0.45 && ttdRatio < 0.60`).
+  2. **Energy Horizon Throttle (`P1`, `ARI://DTNMA/MOB/ENERGY_HORIZON_THROTTLE`):** `useEnergy && enableEnergyFloor && soc < 0.55 && ttdRatio < 0.90`.
+  3. **ICT Surge Throttle (`P1`, `ARI://DTNMA/MOB/ICT_SURGE_THROTTLE`):** `(useBuf && q >= theta_Q && dq >= 0.008) || (q >= 0.88 && dq >= 0.008)`.
+  4. **Energy Horizon Cap (`P2`, `ARI://DTNMA/MOB/ENERGY_HORIZON_CAP`):** `useEnergy && enableEnergyFloor && soc < 0.70 && ttdRatio < 1.10`.
+  5. **Short-Contact / Dense Cluster Cap (`P2`, `SHORT_CONTACT_CAP`):** `(useRep && enableShortContactCap && durMean < 12.0 && q >= 0.55)` OR `(enableDenseClusterCap && q >= 0.75 && dens >= 5.0)`.
+  6. **Sparse Long-Contact Boost (`P5`, `SPARSE_LONG_CONTACT_BOOST`):** `useRep && enableShortContactCap && durMean >= 25.0 && encRate < 1.5 && q < 0.60 && (!useEnergy || ttdRatio >= 1.25)`.
+  7. **Nominal Balanced (`P3`, `NOMINAL_BALANCED`):** Default fallback (`L=6, bp=true`).
+- Proposals then pass through `safetyShield.enforce()` (respecting `enableEnergyFloor` in `NoEnergyFloor` ablation) before actuating knobs and recording `ARI` provenance.
 
 ---
 
-## Mechanism 18: Active Management Presets & `CongestionAwareSnWRouter` Baseline
+## Mechanism 18: Policy Variants (Slice 2) vs. Leave-One-Out Mechanism Ablations (Slice 2b)
 
-- **`M0b` (`DtnmaM0bStaticRouter`):** `M0_STATIC` — Tier 1 priority protection + `4 B` ACK pruning with static `L=6`, zero energy/congestion shield actuation, and `supportsDynamicControlReconfig() == false`.
-- **`M0e-25` (`DtnmaM0eEnergy25Router`):** Static energy cutoff (`SoC < 0.25 -> P0`) with `supportsDynamicControlReconfig() == false` (isolates static energy threshold effect without mobility or congestion coordination).
-- **`M1-Remote` (`DtnmaM1RemoteRouter`):** `M1_REMOTE_ONLY` — Adopts in-band `CTRL_UPDATE_*` manager bundles (`L=2` throttle / nominal recovery) with zero local autonomous loop.
-- **`M2-SRL` (`DtnmaM2SrlRouter`):** `M2_AUTONOMIC_SRL` — Declarative `StateBasedRule` reflex engine (`rules_vdtn.txt`) + optional `CTRL_UPDATE_*` overlays.
-- **`M2-Mob` (`DtnmaM2MobRouter`):** `M2_MOBILITY_AWARE` — Closed-form mobility coordinator + `S1–S4` Shield + optional overlays.
-- **`CongestionAwareSnWRouter` (`CA-SnW` Baseline):** Independent non-DTNMA baseline (`src/routing/CongestionAwareSnWRouter.java`) combining binary Spray-and-Wait with queue-gradient throttling and local energy guard, without DTNMA critical class separation or ACK pruning — preserving high survival/bulk volume at the expense of high critical fault losses.
+### 1. Slice 2 Policy Variants (`ManagedSnW{Srl,EnergyOnly,BufferOnly,ReplicaOnly}Router`)
+In Slice 2, four variants toggle optional `useEnergy`/`useBuf`/`useRep` clauses while sharing the active autonomic core (`soc < 0.20 -> P0`, queue surge throttle, `q >= 0.75 && dens >= 5.0 -> P2`, and beacon peer backpressure). Forensic auditing across `6.87M` 1-Hz decisions proved that under `mobHorizonSec = 600 s` and `5,300–7,300 J` batteries, `ttdRatio >= 1.86 > 1.10` everywhere above `SoC = 0.20`, so `ENERGY_HORIZON_*` fired `0` times (`0.000%`), making `Full M2-Mob` (`106.37` alive) and `ReplicaOnly` (`106.00` alive) statistically tied ($p_{\text{Holm}} = 0.903$).
 
----
+### 2. Slice 2b Targeted Leave-One-Out Ablations (`ManagedSnWNo*Router`, Family `F3b`)
+To isolate each active clause cleanly, four dedicated presets extend `ManagedSprayAndWaitRouter` and flip exactly one flag in `DtnmaConfig`:
+- **`ManagedSnWNoShortContactCapRouter`** (`enableShortContactCap = false`): isolates contact-duration cap + `P5` sparse boost (`+3.47` alive, `+1.10 pp` bulk).
+- **`ManagedSnWNoDenseClusterCapRouter`** (`enableDenseClusterCap = false`): isolates `q >= 0.75 && dens >= 5.0 -> P2` proactive congestion cap (`+2.26` alive, `+1.16 pp` bulk).
+- **`ManagedSnWNoPeerBackpressureRouter`** (`enablePeerBackpressure = false`): isolates `16 B` beacon peer energy/queue/gradient gating (`+13.79` alive, `+4.50 pp` bulk — largest contributor).
+- **`ManagedSnWNoEnergyFloorRouter`** (`enableEnergyFloor = false`, `shieldEnergyMin = -1.0`): isolates the `SoC < 0.20` bulk shedding floor (`+4.11` alive vs `-5.49 pp` bulk trade-off).
 
-## Mechanism 19: Three-Tier Reporting & Event-Cohort Pipeline (`DtnmaMetricsReport`)
-
-`src/report/DtnmaMetricsReport.java` (`1,036` non-comment LOC) implements `MessageListener` + `UpdateListener` and writes `key: value` summaries at simulation end:
-- **Header:** `DTNMA metrics for scenario <name>`
-- **Tier 1 Critical Protection & AoI:** `unique_critical_lost`, `critical_delivery_prob`, `critical_buffer_dropped`, `critical_buffer_dropped_acked`, `critical_ttl_expired`, `critical_creation_rejected`, `critical_latency_avg`, `critical_latency_p95`, `aoi_mean_sec`, `aoi_p95_sec`, `aoi_peak_sec`, `max_buffer_occupancy`.
-- **Tier 2 Bulk & Downlink Waves:** `bulk_delivery_prob`, `bulk_latency_avg`, `downlink_created`, `downlink_delivered`, `downlink_delivery_prob`, `downlink_t90_sec`, `downlink_consistency_ratio`, `control_version_adopted_frac`, `# WAVE_ADOPTION_CDF` (1-min bins `0..60`).
-- **Tier 3 Shield, Mobility & Survival:** `shield_decisions_total`, `shield_interventions_total`, `shield_intervention_rate`, `alive_nodes_2h`, `alive_nodes_4h`, `alive_nodes_end`, `depleted_nodes_count`, `avg_energy_remaining_soc`, `total_energy_J`, `total_ctrl_tx_J`, `ctrl_energy_share`, `avg_contact_duration_s`, `avg_ict_s`, `avg_encounter_rate_per_min`.
-- **Tier 4 Compute & Control Overhead:** `beacon_overhead_bytes`, `ack_exchanges`, `ack_overhead_bytes`, `control_bytes_total` (`= beacon + ack`), `control_to_payload_ratio`, `decision_cpu_us_mean`, `agent_state_bytes_per_node`, `profile_0_frac`..`profile_7_frac`.
-- **Fixed-Horizon Disruption Cohorts (`eventA_*`, `eventB_*`, `eventC_*`):** Isolate messages created during each surge (`Event A: 3600–3900 s`, `Event B: 7200–9000 s`, `Event C: 21600–28800 s`) evaluated over `3,600 s` horizon without right-censoring, tracking delivery, median/p95 latency, eviction/TTL/rejection loss breakdown, `peak_occ`, `nodesec_q90`, `energy_J`, `ctrl_tx_J`, `depleted_new`, `throttle_coverage`, `stale_throttle_nodesec`, `react_med_s`, and `react_censored_frac`.
-
-> [!WARNING] ACCOUNTING CAVEATS FOR ANALYSTS
-> 1. `critical_delivery_prob` pools uplink `CRITICAL_FAULT_` dispatches (`379` in Env 1) and Manager downlink `CTRL_UPDATE_*` waves (`720` in Env 1 = `1,099` total; `0` downlink in `mob_cross_substrate` = `379` total). Inspect `downlink_delivery_prob` separately to decouple control-wave delivery.
-> 2. `critical_latency_{avg,p95}`, `bulk_latency_avg`, and `eventC_bulk_lat_{med,p95}_s` are computed strictly over **delivered** bundles (survivor-biased when delivery probability `< 1.0`).
-> 3. `total_energy_J` and `alive_nodes_end` include all `126` hosts (120 field nodes + 6 high-capacity `500 kJ` zero-drain manager nodes).
-> 4. Non-DTNMA baselines (`SprayAndWaitRouter`, `CongestionAwareSnWRouter`) log `0.0` for DTNMA agent mobility fields (`avg_ict_s`, `avg_contact_duration_s`) and `0` audit rows.
+![Center Operating Point Controllers Comparison](../figures/svg/fig11_dissemination_modes.svg)
 
 ---
 
-## Mechanism 20: Health & Recovery Timeline (`DtnmaRecoveryTimelineReport`)
+## Mechanism 19: Kalman-Filter Congestion SOTA Baselines (`KFCongSnW` & `KFCongProphetV2`)
 
-`src/report/DtnmaRecoveryTimelineReport.java` samples all `n_hosts` every `300 s`, emitting unsmoothed `AliveNodes`, `MeanSoC`, `ShieldSafeFrac`, `RollingDeliv`, `RollingCritDeliv`, `MeanAoI`, and `V1Frac` trajectories uniformly across both DTNMA routers and stock baselines (`CongestionAwareSnWRouter`, `SprayAndWaitRouter`).
-
----
-
-## Mechanism 21: `21`-Column Deterministic `ARI` Audit Schema (`DtnmaAuditReport`)
-
-`src/report/DtnmaAuditReport.java` logs every node decision every `30.0 s` (or `1.0 s` in smoke scenarios), ending with `# AUDIT_SUMMARY total_audited_decisions` and `# AUDIT_SUMMARY traceable_ari_ratio: 1.0000`. Columns record:
-`SimTime`, `DecisionTime`, `NodeID`, `Mode`, `Q`, `CritQ`, `dQ`, `Density`, `Speed`, `SoC`, `ActiveConn`, `CtrlVer`, `ShieldEnergyMin`, `ShieldWarnCritQ`, `ProposedAct`, `FallbackAct`, `ExecutedAct`, `ShieldStatus`, `SafeMask`, `ActiveRuleARI`, and `CausalExplanation`.
+### 1. Implementation (`KalmanCongestionHelper.java`, `KFCong*Router.java`)
+Implements a state-of-the-art single-class local congestion controller inspired by Goudar & Batabyal (2022) without out-of-band beacons or critical-class priority isolation:
+- **1-D Scalar Kalman Estimate (`updateEstimate` at `1 Hz`):** Combines queue occupancy `q` and 60-second drop intensity (`z = 0.70*q + 0.30*dropRatio`) with process noise `Q = 0.01` and measurement noise `R = 0.05` into congestion estimate $\hat{c} \in [0, 1]$.
+- **Per-Contact Cap & Marginal Utility:** Limits relays per contact to $\lfloor 8 \cdot (1 - \hat{c}) \rfloor$ (`0` if $\hat{c} \ge 0.85$), ranks forwarding by $u(m) = \text{remTTL\_frac} / (1 + \text{hopCount})$, and evicts lowest-utility bundles first without protecting critical fault traffic.
 
 ---
 
-## Mechanism 22: Summary Decision Logger (`DtnmaDecisionReport`) & Companion `MessageStatsReport`
+## Mechanism 20: Option E1 Exact Physical Energy Accounting (`EnergyModel.java`)
 
-- **`src/report/DtnmaDecisionReport.java`:** Emits a compact high-level mission summary (`Delivered`, `Dropped`, `Critical Fault Messages Created/Delivered/Dropped`, and per-router shield intervention totals). Remember that its `Critical Fault Messages Dropped` count includes harmless `ACK`-pruned duplicate evictions; always consult `DtnmaMetricsReport.unique_critical_lost` (`0` vs un-ACKed drops) for live loss verification.
-- **Stock `MessageStatsReport` (The ONE):** Paired alongside DTNMA reporters in every run to provide `created`, `started`, `relayed`, `delivered`, `delivery_prob`, `overhead_ratio` `(relayed - delivered) / delivered`, `latency_{avg,med}`, and `buffertime_{avg,med}` across all pooled bundle classes.
+Every node initializes `initialEnergyCaptured` at instantiation and tracks physical consumption across four mutually exclusive accumulators (`scanEnergySpent`, `discoveryEnergySpent`, `dataTxEnergySpent`, `ctrlTxEnergySpent`). Every `16 B` contact beacon (`57.6 uJ` on `250 kB/s` `0.90 W` radio) and `k * 4 B` ACK transmission debits real battery energy via `reduceControlEnergy()`, guaranteeing exact energy balance (`<= 0.000100 J`) across every run.
 
-## Controller Paradigm Comparison (`Figure 11`)
+---
 
-![Controller Paradigms Compared in Env 1 Stress](../figures/svg/fig11_dissemination_modes.svg)
+## Mechanism 21: Fate-Conserving `DtnmaMetricsReport` (`1,416` LOC)
+
+[`src/report/DtnmaMetricsReport.java`](../../../src/report/DtnmaMetricsReport.java) enforces exact 6-way terminal fate accounting over every attempted critical (`755`) and bulk (`11,788`) bundle (`crit_fate_err == 0.0`, `bulk_fate_err == 0.0`), decouples wall-powered `mgr` sinks (`field_alive_end` out of `120` at `N=126`), emits `attempted`-normalized delivery KPIs, builds a `2901`-bin decision CPU microsecond histogram (`mean`, `p95`, `p99`), and outputs 5-axis overhead plus fixed-horizon event cohorts (`Events A/B/C`).
+
+---
+
+## Mechanism 22: Unsmoothed Health Trajectories (`DtnmaRecoveryTimelineReport`)
+
+[`src/report/DtnmaRecoveryTimelineReport.java`](../../../src/report/DtnmaRecoveryTimelineReport.java) samples all nodes every `300 s`, reporting `AliveNodes`, `MeanSoC`, `ShieldSafeFrac`, `RollingDeliv`, `RollingCritDeliv`, `MeanAoI`, `V1Frac`, and `MeanBufferOcc` uniformly across both ADTNM adapters and unmanaged/Kalman baselines over full `24 h` (`86,400 s`) trajectories.
+
+---
+
+## Mechanism 23: `21`-Column Deterministic `ARI` Audit Trail (`DtnmaAuditReport`)
+
+[`src/report/DtnmaAuditReport.java`](../../../src/report/DtnmaAuditReport.java) logs node telemetry snapshots, active shield masks, proposed vs. executed actions, active `ARI://...` rules, and causal strings (`traceable_ari_ratio: 1.0000`), summarized cleanly for center stages by `tools/extract_suite24h_audit_summaries.py`.
+
+---
+
+## Mechanism 24: Compact Decision Logger (`DtnmaDecisionReport`) & `MessageStatsReport`
+
+[`DtnmaDecisionReport.java`](../../../src/report/DtnmaDecisionReport.java) prints high-level mission totals paired with The ONE's native `MessageStatsReport` (`created`, `relayed`, `delivered`, `delivery_prob`, `overhead_ratio`, `latency_avg/med`, `buffertime_avg`). Note that `DtnmaDecisionReport`'s generic critical drop count includes harmless `ACK`-pruned duplicate evictions; always use `DtnmaMetricsReport.unique_critical_lost` (and `critical_lost_buffer_evicted_unique`) for exact un-ACKed loss accounting.

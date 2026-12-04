@@ -153,8 +153,8 @@ def compile_one(one_dir: Path) -> bool:
         (one_dir / "target").mkdir(parents=True, exist_ok=True)
         src_globs = [
             "src/core/*.java", "src/movement/*.java", "src/report/*.java",
-            "src/routing/*.java", "src/gui/*.java", "src/input/*.java",
-            "src/applications/*.java", "src/interfaces/*.java",
+            "src/routing/*.java", "src/routing/util/*.java", "src/gui/*.java",
+            "src/input/*.java", "src/applications/*.java", "src/interfaces/*.java",
         ]
         # Expand globs in Python so cross-platform javac receives exact source paths
         src_files = []
@@ -216,12 +216,16 @@ def get_tracked_file_pairs(repo_dir: Path, one_dir: Path):
     for f in (repo_dir / "src" / "report").glob("*.java"):
         pairs.append((Path("src") / "report" / f.name, f, one_dir / "src" / "report" / f.name))
 
-    # Scenarios and rules
+    # Scenarios and rules (top-level and suite24h subdirectory)
     for f in (repo_dir / "scenarios").glob("*.txt"):
         pairs.append((Path("scenarios") / f.name, f, one_dir / "scenarios" / f.name))
+    suite24h_dir = repo_dir / "scenarios" / "suite24h"
+    if suite24h_dir.is_dir():
+        for f in sorted(suite24h_dir.glob("*.txt")):
+            pairs.append((Path("scenarios") / "suite24h" / f.name, f, one_dir / "scenarios" / "suite24h" / f.name))
 
     # Runner & Validation scripts
-    for name in ["parallel_batch_runner.py", "validate_mobility_scenarios.py", "run_mobility_campaign.py"]:
+    for name in ["parallel_batch_runner.py", "validate_mobility_scenarios.py", "run_mobility_campaign.py", "run_suite24h_campaign.py"]:
         rf = repo_dir / "tools" / name
         if rf.is_file():
             pairs.append((Path(name), rf, one_dir / name))
@@ -401,7 +405,7 @@ def main():
     c_report = deploy_tree(report_src, report_dest, "*.java", mode=args.mode)
     log_success(f"Deployed {c_routing} routing classes and {c_report} report classes.")
 
-    # 2. Patch ActiveRouter.java and ProphetRouter.java
+    # 2. Patch ActiveRouter.java, ProphetRouter.java, MaxPropRouter.java, and EnergyModel.java
     log_info("Patching base ONE classes for DTNMA compatibility...")
     active_router = target_dir / "src" / "routing" / "ActiveRouter.java"
     patch_file(
@@ -409,6 +413,38 @@ def main():
         "private EnergyModel energy;",
         "protected EnergyModel energy;",
         "accessible EnergyModel field (private -> protected)"
+    )
+    patch_file(
+        active_router,
+        "\tpublic boolean hasEnergy() {\n\t\treturn this.energy == null || this.energy.getEnergy() > 0;\n\t}",
+        "\tpublic boolean hasEnergy() {\n\t\treturn this.energy == null || this.energy.getEnergy() > 0;\n\t}\n\n\t/**\n\t * Returns the router's EnergyModel (or null if energy modeling is disabled).\n\t */\n\tpublic EnergyModel getEnergyModel() {\n\t\treturn this.energy;\n\t}",
+        "getEnergyModel() accessor"
+    )
+
+    energy_model = target_dir / "src" / "routing" / "util" / "EnergyModel.java"
+    patch_file(
+        energy_model,
+        "\tprivate ModuleCommunicationBus comBus;\n\tprivate static Random rng = null;",
+        "\tprivate ModuleCommunicationBus comBus;\n\tprivate static Random rng = null;\n\n\t/** Initial energy captured at node instantiation */\n\tprivate double initialEnergyCaptured;\n\t/** Cumulative energy accumulators (J) */\n\tprivate double scanEnergySpent = 0.0;\n\tprivate double discoveryEnergySpent = 0.0;\n\tprivate double dataTxEnergySpent = 0.0;\n\tprivate double ctrlTxEnergySpent = 0.0;",
+        "Option E1 physical energy accumulators"
+    )
+    patch_file(
+        energy_model,
+        "\tprotected EnergyModel(EnergyModel proto) {\n\t\tthis.initEnergy = proto.initEnergy;\n\t\tsetEnergy(this.initEnergy);\n\t\tthis.scanEnergy = proto.scanEnergy;\n\t\tthis.transmitEnergy = proto.transmitEnergy;\n\t\tthis.warmupTime  = proto.warmupTime;\n\t\tthis.scanResponseEnergy = proto.scanResponseEnergy;\n\t\tthis.comBus = null;\n\t\tthis.lastUpdate = 0;\n\t}",
+        "\tprotected EnergyModel(EnergyModel proto) {\n\t\tthis.initEnergy = proto.initEnergy;\n\t\tsetEnergy(this.initEnergy);\n\t\tthis.initialEnergyCaptured = this.currentEnergy;\n\t\tthis.scanEnergy = proto.scanEnergy;\n\t\tthis.transmitEnergy = proto.transmitEnergy;\n\t\tthis.warmupTime  = proto.warmupTime;\n\t\tthis.scanResponseEnergy = proto.scanResponseEnergy;\n\t\tthis.comBus = null;\n\t\tthis.lastUpdate = 0;\n\t\tthis.scanEnergySpent = 0.0;\n\t\tthis.discoveryEnergySpent = 0.0;\n\t\tthis.dataTxEnergySpent = 0.0;\n\t\tthis.ctrlTxEnergySpent = 0.0;\n\t}",
+        "Option E1 copy constructor initialization"
+    )
+    patch_file(
+        energy_model,
+        "\tprotected void reduceEnergy(double amount) {\n\t\tif (SimClock.getTime() < this.warmupTime) {\n\t\t\treturn;\n\t\t}\n\n\t\tif (comBus == null) {\n\t\t\treturn; /* model not initialized (via update) yet */\n\t\t}\n\n\t\tif (amount >= this.currentEnergy) {\n\t\t\tcomBus.updateProperty(ENERGY_VALUE_ID, 0.0);\n\t\t} else {\n\t\t\tcomBus.updateDouble(ENERGY_VALUE_ID, -amount);\n\t\t}\n\t}\n\n\t/**\n\t * Reduces the energy reserve for the amount that is used when another\n\t * host connects (does device discovery)\n\t */\n\tpublic void reduceDiscoveryEnergy() {\n\t\treduceEnergy(this.scanResponseEnergy);\n\t}",
+        "\tprotected void reduceEnergy(double amount) {\n\t\treduceEnergyActual(amount);\n\t}\n\n\t/**\n\t * Reduces energy and returns the actual positive energy deducted.\n\t */\n\tprotected double reduceEnergyActual(double amount) {\n\t\tif (SimClock.getTime() < this.warmupTime) {\n\t\t\treturn 0.0;\n\t\t}\n\n\t\tif (comBus == null || amount <= 0.0) {\n\t\t\treturn 0.0; /* model not initialized (via update) yet */\n\t\t}\n\n\t\tdouble actual = Math.min(amount, Math.max(0.0, this.currentEnergy));\n\t\tif (amount >= this.currentEnergy) {\n\t\t\tcomBus.updateProperty(ENERGY_VALUE_ID, 0.0);\n\t\t} else {\n\t\t\tcomBus.updateDouble(ENERGY_VALUE_ID, -amount);\n\t\t}\n\t\treturn actual;\n\t}\n\n\t/**\n\t * Reduces energy for management/control plane wire transmission (beacons/ACKs).\n\t */\n\tpublic double reduceControlEnergy(double amount) {\n\t\tdouble actual = reduceEnergyActual(amount);\n\t\tthis.ctrlTxEnergySpent += actual;\n\t\treturn actual;\n\t}\n\n\tpublic double getTransmitEnergy() {\n\t\treturn this.transmitEnergy;\n\t}\n\n\tpublic double getInitialEnergy() {\n\t\treturn this.initialEnergyCaptured;\n\t}\n\n\tpublic double getScanEnergySpent() {\n\t\treturn this.scanEnergySpent;\n\t}\n\n\tpublic double getDiscoveryEnergySpent() {\n\t\treturn this.discoveryEnergySpent;\n\t}\n\n\tpublic double getDataTxEnergySpent() {\n\t\treturn this.dataTxEnergySpent;\n\t}\n\n\tpublic double getCtrlTxEnergySpent() {\n\t\treturn this.ctrlTxEnergySpent;\n\t}\n\n\t/**\n\t * Reduces the energy reserve for the amount that is used when another\n\t * host connects (does device discovery)\n\t */\n\tpublic void reduceDiscoveryEnergy() {\n\t\tthis.discoveryEnergySpent += reduceEnergyActual(this.scanResponseEnergy);\n\t}",
+        "Option E1 control energy debit and getters"
+    )
+    patch_file(
+        energy_model,
+        "\t\tif (simTime > this.lastUpdate && iface.isTransferring()) {\n\t\t\t/* sending or receiving data */\n\t\t\treduceEnergy(delta * this.transmitEnergy);\n\t\t}\n\t\tthis.lastUpdate = simTime;\n\n\t\tif (iface.isScanning()) {\n\t\t\t/* scanning at this update round */\n\t\t\tif (iface.getTransmitRange() > 0) {\n\t\t\t\tif (delta < 1) {\n\t\t\t\t\treduceEnergy(this.scanEnergy * delta);\n\t\t\t\t} else {\n\t\t\t\t\treduceEnergy(this.scanEnergy);\n\t\t\t\t}\n\t\t\t}\n\t\t}",
+        "\t\tif (simTime > this.lastUpdate && iface.isTransferring()) {\n\t\t\t/* sending or receiving data */\n\t\t\tthis.dataTxEnergySpent += reduceEnergyActual(delta * this.transmitEnergy);\n\t\t}\n\t\tthis.lastUpdate = simTime;\n\n\t\tif (iface.isScanning()) {\n\t\t\t/* scanning at this update round */\n\t\t\tif (iface.getTransmitRange() > 0) {\n\t\t\t\tif (delta < 1) {\n\t\t\t\t\tthis.scanEnergySpent += reduceEnergyActual(this.scanEnergy * delta);\n\t\t\t\t} else {\n\t\t\t\t\tthis.scanEnergySpent += reduceEnergyActual(this.scanEnergy);\n\t\t\t\t}\n\t\t\t}\n\t\t}",
+        "Option E1 scan and data-TX energy accumulators"
     )
 
     prophet_router = target_dir / "src" / "routing" / "ProphetRouter.java"
@@ -464,12 +500,14 @@ def main():
     scenarios_src = repo_dir / "scenarios"
     scenarios_dest = target_dir / "scenarios"
     c_scenarios = deploy_tree(scenarios_src, scenarios_dest, "*.txt", mode=args.mode)
+    if (scenarios_src / "suite24h").is_dir():
+        c_scenarios += deploy_tree(scenarios_src / "suite24h", scenarios_dest / "suite24h", "*.txt", mode=args.mode)
     log_success(f"Deployed {c_scenarios} scenario and rule configuration files.")
 
     # 4. Deploy Tools
     log_info("Deploying runner and validation scripts...")
     tools_src = repo_dir / "tools"
-    for tool_name in ["parallel_batch_runner.py", "validate_mobility_scenarios.py", "run_mobility_campaign.py"]:
+    for tool_name in ["parallel_batch_runner.py", "validate_mobility_scenarios.py", "run_mobility_campaign.py", "run_suite24h_campaign.py"]:
         tf = tools_src / tool_name
         if tf.is_file():
             link_or_copy(tf, target_dir / tool_name, mode=args.mode)

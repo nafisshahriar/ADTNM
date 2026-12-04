@@ -1,78 +1,63 @@
-# Appendix C: Exhaustive Reference Tables
-
-> Complete lookup reference for all `26` `DtnmaConfig` parameters, `8` `DtnmaPolicyProfile` gears (`P0–P7`), `15` EDD indicators, `4` `rules_vdtn.txt` rules, `16` scenario/rule configs, `21` `DtnmaAuditReport` columns, and primary reporter keys.
+# Appendix C: Authoritative Technical Reference Tables
 
 ---
 
-## 1. Active `DtnmaConfig` Settings (`src/routing/DtnmaConfig.java`)
+## 1. All `30` `DtnmaConfig.java` Keys, Defaults & Precedence
 
-Override any key in `scenarios/dtnma_params_default.txt`, via `DtnmaRouter.<key> = <val>`, or per host group via `Group.<key> = <val>`:
+Configuration loads in four ascending precedence tiers: *(1) Built-in Java defaults -> (2) `configFile` (`scenarios/dtnma_params_default.txt`) -> (3) `DtnmaRouter.<key>` -> (4) `Group.<key>`.*
 
-| Key (`DtnmaConfig`) | Type | Default | Valid Clamp / Notes |
+| Category | Key (`DtnmaConfig`) | Type | Default Value | Clamp / Domain | Purpose |
+|---|---|---|---|---|---|
+| **Mode & Tiers** | `managementMode` | `ManagementMode` | `M2_MOBILITY_AWARE` | `M0_STATIC`, `M1_REMOTE_ONLY`, `M2_AUTONOMIC_SRL`, `M2_MOBILITY_AWARE` | Selects controller mode |
+| | `interventionTier` | `InterventionTier` | `TIER3_FULL_WITH_REPLICA_CAPS` | `TIER1..TIER3` | Isolates static protection vs full control |
+| | `staticQuota` | `int` | `6` | `[1, 16]` | Static Spray quota when in `M0` |
+| | `staticIngressMode` | `int` | `0` | `{0, 1, 2}` | Static ingress filter (`0=ALL, 1=THROTTLE, 2=CRIT`) |
+| | `staticBackpressure` | `boolean` | `true` | `true/false` (`false` in `M0_STATIC`) | Static peer backpressure gate |
+| | `enablePriorityProtection` | `boolean` | `true` | `true/false` | Enables eviction lock & emergency reclaim |
+| | `densityAdaptiveBeacons` | `boolean` | `true` | `true/false` | Scales beacon refresh interval with node degree |
+| | `ackFeedbackEnabled` | `boolean` | `true` | `true/false` | Enables `4 B` delayed ACK exchange & pruning |
+| **Control Plane** | `beaconRefreshInterval` | `double` | `5.0` s | `[1.0, 60.0]` | Base periodic beacon TX cadence |
+| | `ackCacheSize` | `int` | `512` | `>= 1` | Bounded LRU ACK receipt cache size |
+| | `ackMaxPerContact` | `int` | `32` | `>= 1` | Max `4 B` ACK IDs synced per contact (`<= 128 B`) |
+| **Safety Shield** | `shieldCriticalQueue` | `double` | `0.94` | `[0.50, 1.00]` | `S1` hard surge cutoff (`Q >= 0.94 && dQ >= surgeDrift`) |
+| | `shieldCongestionQueue` | `double` | `0.90` | `[0.50, 1.00]` | General high-congestion threshold |
+| | `shieldCriticalCritQueue` | `double` | `0.50` | `[0.10, 1.00]` | `S1` critical saturation -> `{P0}` |
+| | `shieldWarnCritQueue` | `double` | `0.35` | `[0.05, 0.90]` | `S1` critical warning -> `{P0, P1, P2}` |
+| | `shieldSurgeQueue` | `double` | `0.82` | `[0.50, 1.00]` | `S1` early surge threshold (`&& dQ > surgeDrift`) |
+| | `shieldSurgeDrift` | `double` | `0.015` s^-1 | `[0.001, 0.25]` | Positive queue velocity trigger |
+| | `shieldStormQueue` | `double` | `0.78` | `[0.40, 1.00]` | `S3` dense storm occupancy trigger |
+| | `shieldStormDensity` | `double` | `5.0` | `>= 1.0` | `S3` minimum peer count for dense storm |
+| | `shieldEnergyMin` | `double` | `0.20` | `<= 1.0` (`-1.0` in `NoEnergyFloor`) | `S2` low-battery SoC survival cutoff |
+| **M2-Mob & Ablation** | `mobHorizonSec` | `double` | `0.0` (`600.0` in `dtnma_params_default.txt`) | `>= 0.0` | TTD horizon (`0.0` = remaining mission time) |
+| | `mobTtdWarnRatio` | `double` | `1.10` | `> 0.0` | Graduated `ENERGY_HORIZON_CAP` ratio |
+| | `mobTtdCritRatio` | `double` | `0.60` | `> 0.0` | `ENERGY_CRIT_HOLD` TTD threshold |
+| | `mobShortContactSec` | `double` | `12.0` s | `> 0.0` | Mean contact duration threshold for `P2` cap |
+| | `mobLongIctSec` | `double` | `180.0` s | `>= 30.0` | ICT scaling constant in $\theta_Q$ |
+| | `mobAblationMode` | `String` | `"JOINT"` | `"JOINT"`, `"ENERGY_ONLY"`, `"BUFFER_ONLY"`, `"REPLICA_ONLY"` | Toggles optional Slice-2 coordination clauses |
+| **Leave-One-Out** | `enableShortContactCap` | `boolean` | `true` | `true/false` | Disables `SHORT_CONTACT_CAP` + `P5` boost when `false` |
+| | `enableDenseClusterCap` | `boolean` | `true` | `true/false` | Disables `q >= 0.75 && dens >= 5.0` cap when `false` |
+| | `enablePeerBackpressure` | `boolean` | `true` | `true/false` | Disables beacon peer bulk gating when `false` |
+| | `enableEnergyFloor` | `boolean` | `true` | `true/false` | Disables `SoC < 0.20` shedding (`NoEnergyFloor`) |
+
+---
+
+## 2. Preset Router Classes & Effective Settings Mapping (`src/routing/`)
+
+| Class | Base Class | Effective Mode / Config Knobs | Experimental Role |
 |---|---|---|---|
-| `managementMode` | Enum | `M2_MOBILITY_AWARE` | `M0_STATIC`, `M1_REMOTE_ONLY`, `M2_AUTONOMIC_SRL`, `M2_MOBILITY_AWARE` (`AUTO` aliases `M2_MOBILITY_AWARE`) |
-| `interventionTier` | Enum | `TIER3_FULL_WITH_REPLICA_CAPS` | `TIER1_PROTECTION_ONLY`, `TIER2_PROTECTION_INGRESS_ENERGY`, `TIER3_FULL_WITH_REPLICA_CAPS` |
-| `staticQuota` / `staticIngressMode` / `staticBackpressure` | `int` / `int` / `bool` | `6` / `0` / `true` | `quota` `[1..32]`, `ingress` `[0..2]` |
-| `enablePriorityProtection` | `boolean` | `true` | Enables critical buffer reserve & admission protection |
-| `densityAdaptiveBeacons` | `boolean` | `true` | Adapts `16 B` peer contact beacon refresh interval with node density |
-| `ackFeedbackEnabled` | `boolean` | `true` | Enables `4 B` delayed ACK pruning exchange |
-| `beaconRefreshInterval` / `ackCacheSize` / `ackMaxPerContact` | mixed | `5.0` / `512` / `32` | `>= 0.5 s`, `[32..10000]`, `[1..512]` |
-| `shieldCriticalQueue` / `shieldCongestionQueue` | `double` | `0.94` / `0.90` | Critical `>= 0.50`, Congestion `[0.40..critQ]` |
-| `shieldCriticalCritQueue` / `shieldWarnCritQueue` | `double` | `0.50` / `0.35` | Un-ACKed critical pressure thresholds |
-| `shieldSurgeQueue` / `shieldSurgeDrift` | `double` | `0.82` / `0.015` | Surge queue `>= 0.30`, drift `[0.001..0.50]` |
-| `shieldStormQueue` / `shieldStormDensity` | `double` | `0.78` / `5.0` | Blocks `{P6, P7}` under dense congestion |
-| `shieldEnergyMin` | `double` | `0.20` | `[0.0..0.90]` (set to `0.25` in `M0e-25` and remote `V1` wave) |
-| `mobHorizonSec` | `double` | `0.0` (`600.0` in `params`) | Energy time-to-depletion horizon (`>= 30.0 s` when > 0) |
-| `mobTtdWarnRatio` / `mobTtdCritRatio` | `double` | `1.10` / `0.60` | Energy-horizon cap/throttle/hold ratios |
-| `mobShortContactSec` / `mobLongIctSec` | `double` | `12.0` / `180.0` | Short-contact replica cap and long-ICT buffer scaling anchors |
-| `mobAblationMode` | String | `JOINT` | `JOINT`, `ENERGY_ONLY`, `BUFFER_ONLY`, `REPLICA_ONLY` |
+| `ManagedSprayAndWaitRouter` | `SprayAndWaitRouter` | `M2_MOBILITY_AWARE`, `L_crit = 6`, `trackDeliveryPreds=false` | Adaptive SnW adapter (`233` LOC) |
+| `ManagedProphetV2Router` | `ProphetV2Router` | `M2_MOBILITY_AWARE`, native `P(a,b)`, `trackDeliveryPreds=false` | Adaptive PRoPHETv2 adapter (`244` LOC) |
+| `ManagedMaxPropRouter` | `MaxPropRouter` | `M2_MOBILITY_AWARE`, native MaxProp, `trackDeliveryPreds=false` | Adaptive MaxProp adapter (`305` LOC) |
+| `ManagedEpidemicRouter` | `EpidemicRouter` | `M2_MOBILITY_AWARE`, native Epidemic, `trackDeliveryPreds=false` | Adaptive Epidemic adapter (`201` LOC) |
+| `Managed*StaticRouter` (`4`) | `Managed*Router` | `M0_STATIC`, `TIER1_PROTECTION_ONLY`, `staticBackpressure=false` | Level-2 Static controls (`19–20` LOC) |
+| `ManagedSnWSrlRouter` | `ManagedSprayAndWaitRouter` | `M2_AUTONOMIC_SRL` (`rules_vdtn.txt`) | Declarative SRL SnW (`15` LOC) |
+| `ManagedSnW{Energy,Buffer,Replica}OnlyRouter` | `ManagedSprayAndWaitRouter` | `mobAblationMode = {ENERGY,BUFFER,REPLICA}_ONLY` | Slice-2 policy variants (`17` LOC) |
+| `ManagedSnWNo{ShortContactCap,DenseClusterCap,PeerBackpressure,EnergyFloor}Router` | `ManagedSprayAndWaitRouter` | Exact single flag `false` (`NoEnergyFloor` also sets `shieldEnergyMin=-1.0`) | Slice-2b leave-one-out arms (`18` LOC) |
+| `KFCongSnWRouter` / `KFCongProphetV2Router` | `SprayAndWait` / `ProphetV2` | 1-D Kalman filter + per-contact transfer cap + TTL/hop utility | Single-class SOTA baselines (`86` / `106` LOC) |
+| `CongestionAwareSnWRouter` | `SprayAndWaitRouter` | 5-min encounter utility + `SoC < 0.25` cutoff | CAFRep-style non-DTNMA baseline (`135` LOC) |
 
 ---
 
-## 2. All `8` Discrete Control Profiles (`src/routing/DtnmaPolicyProfile.java:23-32`)
+## 3. Unit Verification Suite Inventory (`tests/DtnmaUnitTests.java`, `24` Passing Tests)
 
-| Index | Name & `ARI://DTNMA/ACT/...` Tag | Quota `L` | Backpressure `bp` | Focus Margin / Min | Ingress Mode | BP Enabled |
-|---:|---|---:|---:|---:|---:|:---:|
-| **`P0`** | `SAFE_EMERGENCY_HOLD` | `1` | `0.05` | `0.35 / 0.60` | `2` (`CRIT_ONLY`) | `true` |
-| **`P1`** | `SAFE_THROTTLE_STRICT` | `2` | `0.08` | `0.30 / 0.55` | `1` (`THROTTLE_BULK`) | `true` |
-| **`P2`** | `BALANCED_CONSERVATIVE` | `4` | `0.10` | `0.28 / 0.50` | `0` (`ACCEPT_ALL`) | `true` |
-| **`P3`** | `BALANCED_AGILE_FOCUS` | `6` | `0.12` | `0.25 / 0.45` | `0` (`ACCEPT_ALL`) | `true` |
-| **`P4`** | `STANDARD_SPRAY_FOCUS` | `6` | `0.15` | `0.25 / 0.45` | `0` (`ACCEPT_ALL`) | `false` |
-| **`P5`** | `EXPLORE_AGILE_SPRAY` | `8` | `0.15` | `0.20 / 0.40` | `0` (`ACCEPT_ALL`) | `true` |
-| **`P6`** | `HIGH_SPRAY_BACKPRESSURE` | `10` | `0.15` | `0.25 / 0.45` | `0` (`ACCEPT_ALL`) | `true` |
-| **`P7`** | `HIGH_SPRAY_OPEN` | `12` | `0.30` | `0.20 / 0.40` | `0` (`ACCEPT_ALL`) | `false` |
-
----
-
-## 3. All `15` EDD Telemetry Metrics (`src/routing/EddTelemetrySampler.java`)
-
-| Constant Key | Formula / Source | Range | Primary Consumer |
-|---|---|---|---|
-| `EDD_QUEUE_RATIO` | $(B_{\text{tot}} - B_{\text{free}}) / B_{\text{tot}}$ | `[0.0, 1.0]` | Rules, Shield (`S1, S3`), `M2-Mob` |
-| `EDD_CRIT_QUEUE_RATIO` | $\sum_{\text{CRIT}} |m| / B_{\text{tot}}$ | `[0.0, 1.0]` | Rules (`PRIO 100`), Shield (`S1`), `M2-Mob` |
-| `EDD_QUEUE_DRIFT` | EWMA ($\alpha=0.30$) of $\Delta Q$ | `[-1.0, 1.0]` | Rules (`PRIO 80`), Shield, `M2-Mob` |
-| `EDD_NODE_DENSITY` | Distinct peers in trailing `300.0 s` | `[0, N]` | Rules (`PRIO 60`), Shield (`S3`), `M2-Mob` |
-| `EDD_ACTIVE_CONNECTIONS` | Open links on host interfaces | `[0, ...]` | Telemetry & audit trace |
-| `EDD_NODE_SPEED` | EWMA ($\alpha=0.25$) displacement rate (`m/s`) | `>= 0.0` | Rules (`VDTN_TRAFFIC_JAM`), Mobility class |
-| `EDD_ENERGY_SOC` | `clamp(E_rem / E_init, 0, 1)` | `[0.0, 1.0]` | Rules (`< 0.20`), Shield (`S2`), `M2-Mob` |
-| `EDD_ENERGY_DRAIN` | EWMA battery drain rate | `>= 0.0` | Computes `EDD_ENERGY_TTD_RATIO` |
-| `EDD_NEIGHBOR_MIN_QUEUE` | Minimum `Q` over fresh beacons | `[0.0, 1.0]` | Backpressure |
-| `EDD_NEIGHBOR_QUEUE_GRAD` | $Q_{\text{local}} - Q_{\text{nbr}}^{\min}$ | `[-1.0, 1.0]` | Backpressure |
-| `EDD_DEST_PROB` | Native PRoPHET-style encounter predictability | `[0.0, 1.0]` | Focus forwarding |
-| `EDD_CONTACT_DURATION_MEAN` | EWMA contact duration (`s`) | `>= 0.0` | `M2-Mob` replica caps (`<12 s`) & boosts (`>=25 s`) |
-| `EDD_INTER_CONTACT_TIME` | Effective inter-contact time (`s`) | `>= 0.0` | `M2-Mob` ICT-scaled $\theta_Q$ surge guard |
-| `EDD_ENCOUNTER_RATE` | Encounters per minute | `>= 0.0` | `M2-Mob` sparse long-contact boost (`< 1.5/min`) |
-| `EDD_ENERGY_TTD_RATIO` | Estimated remaining energy TTD / `mobHorizonSec` | `>= 0.0` | `M2-Mob` energy-horizon gating |
-
----
-
-## 4. Declarative Rule Set (`scenarios/rules_vdtn.txt`) & `21` Audit Columns (`DtnmaAuditReport`)
-
-| Rule ID (`rules_vdtn.txt`) | Priority | Condition (`IF:`) | Actions (`THEN:`) |
-|---|---:|---|---|
-| `VDTN_BUFFER_CRITICAL` | `100` | `EDD_ENERGY_SOC < 0.20 \|\| EDD_CRIT_QUEUE_RATIO >= 0.50` | `L=1, ing=2, int=600, bp=true` |
-| `VDTN_SURGE_THROTTLE` | `80` | `EDD_QUEUE_RATIO >= 0.88 && EDD_QUEUE_DRIFT >= 0.008` | `L=2, ing=1, int=300, bp=true` |
-| `VDTN_TRAFFIC_JAM` | `60` | `EDD_QUEUE_RATIO >= 0.75 && EDD_NODE_DENSITY >= 5.0 && EDD_NODE_SPEED < 2.0` | `L=4, ing=0, int=180, bp=true` |
-| `VDTN_URBAN_NOMINAL` | `10` | `EDD_QUEUE_RATIO >= 0.0` (Catch-all recovery) | `L=6, ing=0, int=60, bp=true` |
-
-**`DtnmaAuditReport` Columns (`src/report/DtnmaAuditReport.java:1-135`):** `1`: `SimTime` | `2`: `DecisionTime` | `3`: `NodeID` | `4`: `Mode` | `5–10`: `Q, CritQ, dQ, Density, Speed, SoC` | `11–14`: `ActiveConn, CtrlVer, ShieldEnergyMin, ShieldWarnCritQ` | `15–17`: `ProposedAct, FallbackAct, ExecutedAct` | `18`: `ShieldStatus` (`PASS`/`OVERRIDE`) | `19`: `SafeMask` (`8`-bit) | `20`: `ActiveRuleARI` | `21`: `CausalExplanation`.
+Key tests verified in [`DtnmaUnitTests.java`](../../../tests/DtnmaUnitTests.java): `Test1a–1d` (`S1–S4` masks & `P0` liveness), `Test5` (`16 B` beacon & `4 B` ACK sizing), `Test6` (binary token conservation), `Test7` (full-buffer `occ <= 1.0` & eviction lock), `Test8–9` (protection & `M2-Mob` flags), `Test11–12` (CPU & `CTRL_UPDATE_*` compatibility), `Test13` (`4` `Managed*` substrates), `Test15` (`M0`/`M1`/`M2` separation), `Test18–21` (Tier `1/3`, nominal backpressure, `ACK`-pruned critical split, `M0e-25`), `Test23–26` (15 EDDs, `M2-Mob` coordination, mobile deployability metrics, `Managed*` `M2-Mob` support), `Test27` (`CongestionAwareSnWRouter`), `Test28` (`L_crit=6` parity + Option E1 energy conservation), `Test29` (`4`-arm leave-one-out presets), `Test30` (`KalmanCongestionHelper` + `KFCong*`).

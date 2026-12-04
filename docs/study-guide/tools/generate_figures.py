@@ -4,9 +4,9 @@
 Diagrams (01-11, 13-14):
   - Canonical Mermaid sources saved to docs/study-guide/figures/mmd/figXX_*.mmd
   - Publication-grade vector SVG + 300-DPI PNG rendered via matplotlib patches (Okabe-Ito palette)
-Empirical Plots (15-22):
+Empirical Plots (15-20):
   - Maintained as 300-DPI PNGs in docs/study-guide/figures/png/ copied from the
-    verified mobility-campaign publication package (1,216 confirmatory + 176 exploratory runs).
+    verified Unified 24-Hour Suite (suite24h, 1,862 runs across 15 stages).
 """
 
 from __future__ import annotations
@@ -98,47 +98,42 @@ def make_diagram_canvas(title: str, subtitle: str = "", figsize=(11.5, 6.2)):
 
 MMD_SPECS: Dict[str, str] = {
     "fig01_architecture_overview": """flowchart TB
-  subgraph L4["4. Observability & Audit Reporting"]
+  subgraph OBS["Observability, Fate Conservation & Audit Plane"]
     R1["DtnmaAuditReport (21-col ARI TSV)"]
-    R2["DtnmaMetricsReport (Cohorts / CDFs / Energy)"]
-    R3["DtnmaRecoveryTimelineReport"]
+    R2["DtnmaMetricsReport (6-Way Fate + Option E1 Energy + 5-Axis Overhead)"]
+    R3["DtnmaRecoveryTimelineReport (300 s Health Trajectories)"]
   end
-  subgraph L3["3. Local Autonomic Coordinator (DtnmaAgent)"]
-    EDD["EddTelemetrySampler (15 EDDs)"]
-    COORD["M2_MOBILITY_AWARE Coordinator / SRL Rules"]
-    SHIELD["DtnmaSafetyShield (S1..S4 + Liveness P0)"]
-    PROF["Active Control Profile (P0..P7)"]
-    EDD --> COORD --> SHIELD --> PROF
+  subgraph L3["Layer 3: M2-Mob Policy Coordinator (1 Hz Closed-Form)"]
+    EDD["EddTelemetrySampler (15 EDDs, trackDeliveryPreds=false)"]
+    COORD["M2_MOBILITY_AWARE / SRL Rules -> Profile P0..P7"]
   end
-  subgraph L2["2. Substrate Adapter Layer"]
-    MR["DtnmaManagedRouter Hooks + 4-Tier Queue + ByteBudget"]
+  subgraph L2["Layer 2: ADTNM Framework (DtnmaAgent + DtnmaSafetyShield)"]
+    SHIELD["Safety Shield (S1..S4) + 16 B Beacons + 4 B Delayed ACKs + Crit Lock"]
   end
-  subgraph L1["1. Forwarding & Physical Substrates (The ONE)"]
-    SUB["SprayAndWait | PRoPHETv2 | MaxProp | Epidemic | DtnmaRouter"]
+  subgraph L1["Layer 1: Thin Protocol Adapters & Physical Substrate (The ONE)"]
+    SUB["Managed{SprayAndWait, ProphetV2, MaxProp, Epidemic} + Option E1 EnergyModel"]
   end
   L1 <--> L2
-  L2 --> EDD
-  PROF --> MR
-  SHIELD --> R1
+  L2 --> EDD --> COORD --> SHIELD --> L1
+  SHIELD --> OBS
 """,
     "fig02_three_timescales": """sequenceDiagram
-  participant Fast as Fast Protection (0.1s-0.5s Tick)
-  participant Local as Local Coordinator (1.0s Eval)
-  participant Remote as Remote Manager (min-hr)
-  Fast->>Fast: checkReceiving / ACK-first critical-safe eviction / ingressMode
-  Local->>Fast: Sample 15 EDDs -> M2-Mob or SRL -> Safety Shield S1..S4
-  Remote-->>Local: Delayed CTRL_UPDATE_ Overlay (PRIO 110)
+  participant Fast as Fast Protection (0.5 s Tick)
+  participant Local as Local M2-Mob Coordinator (1.0 s Eval)
+  participant Overlay as Optional Remote Overlay (Disabled in suite24h)
+  Fast->>Fast: checkReceiving reserve / ACK-first safe eviction / ingressMode
+  Local->>Fast: Sample 15 EDDs -> M2-Mob / SRL -> Safety Shield S1..S4
+  Overlay-->>Local: Optional CTRL_UPDATE_ PRIO 110 (downlink_created = 0 in 24h)
 """,
     "fig03_intervention_tiers": """flowchart LR
-  T0["Unmanaged Stock Router"] --> T1["Tier 1: Protection Only (Crit Reserve + ByteGuard + 4B ACKs)"]
-  T1 --> T2["Tier 2: + Ingress Throttling & Energy Shield (S1..S4 + M2-Mob/SRL)"]
-  T2 --> T3["Tier 3: + Dynamic Replica Caps (L=1..12) in Adapter"]
+  L1["Level 1: Unmodified Stock Forwarding"] --> L2["Level 2: Static ADTNM (M0_STATIC, Tier 1 Crit Lock + 4B ACKs)"]
+  L2 --> L3["Level 3: Adaptive M2-Mob (Tier 3: S1..S4 Shield + Peer Backpressure + Replica Caps)"]
 """,
     "fig04_edd_to_profile_pipeline": """flowchart LR
   EDDS["15 EDDs"] --> EVAL["M2_MOBILITY_AWARE or SRL"]
   EVAL --> MASK["DtnmaSafetyShield (S1..S4 mask)"]
   MASK --> PROF["Selected Profile (P0..P7)"]
-  PROF --> ACT["Actuators: L_i, bpRatio, ingressMode, backpressure"]
+  PROF --> ACT["Substrate Actuators: L_i, bpDelta, ingressMode, backpressure"]
 """,
     "fig05_priority_queue_and_eviction": """flowchart TB
   F0["Forward 0: CRIT_ (L>1)"] --> F1["Forward 1: CRIT_ (L<=1)"]
@@ -179,23 +174,25 @@ MMD_SPECS: Dict[str, str] = {
   A2["ManagedProphetV2Router (244 LOC)"] --> INTF
   A3["ManagedMaxPropRouter (305 LOC)"] --> INTF
   A4["ManagedEpidemicRouter (201 LOC)"] --> INTF
-  INTF <--> AG["Shared DtnmaAgent Engine (956 non-comment LOC)"]
+  INTF <--> AG["Shared DtnmaAgent Engine (1,046 non-comment LOC)"]
 """,
     "fig11_dissemination_modes": """flowchart LR
-  M1R["M1-Remote: Manager Unicast CTRL_UPDATE_ (50.07% EvC Bulk, 90.89 alive)"]
-  M2S["M2-SRL: Local 1s State-Based Rules (67.33% EvC Bulk, 84.00 alive)"]
-  M2M["M2-Mob: Local Mobility-Aware Coordinator (102.42 alive, 70.18% Bulk, 98.48% Crit)"]
+  STK["Stock SnW: 51.95 alive | 76.35% Crit | 72.92% Bulk"]
+  STA["Static SnW (Tier 1): 51.95 alive | 91.45% Crit | 75.18% Bulk | 0 evicted"]
+  KFC["KFCongSnW (Kalman): 58.00 alive | 77.53% Crit | 78.35% Bulk | 93.7 evicted"]
+  SRL["M2-SRL (Rules): 95.16 alive | 96.40% Crit | 72.67% Bulk | 0 evicted"]
+  MOB["M2-Mob (Adaptive): 106.37 alive | 96.92% Crit | 76.34% Bulk | 0 evicted"]
 """,
     "fig13_codebase_dag": """flowchart TB
-  CFG["DtnmaConfig (26 keys) / ControlAction / DtnmaPolicyProfile (P0..P7) / DtnmaContactBeacon (16B)"] --> AST["PredicateExpression -> StateBasedRule -> DtnmaRuleParser"]
+  CFG["DtnmaConfig (30 keys) / ControlAction / DtnmaPolicyProfile (P0..P7) / DtnmaContactBeacon (16B)"] --> AST["PredicateExpression -> StateBasedRule -> DtnmaRuleParser"]
   CFG --> EDD["EddTelemetrySampler (15 EDDs)"]
   CFG --> SH["DtnmaSafetyShield (S1..S4)"]
-  AST & EDD & SH --> AG["DtnmaAgent (M2-Mob / M2-SRL / M1-Remote / M0)"]
-  AG <--> MR["DtnmaManagedRouter & Managed*Router (4) / DtnmaRouter + Presets"]
-  AG --> REP["src/report/* (4 Reports)"]
+  AST & EDD & SH --> AG["DtnmaAgent (1,046 LOC) + ActiveRouter / Option E1 EnergyModel"]
+  AG <--> MR["DtnmaManagedRouter + Managed* (8) + SnW Ablations (8) + KFCong/CA-SnW"]
+  AG --> REP["src/report/* (4 Reports, 1,956 LOC)"]
 """,
     "fig14_seed_governance": """flowchart LR
-  CONF["Confirmatory Suite (1,216 runs): 19 primes 8101..8269 (mob_*.txt, 8 Holm Families)"] -. Matched Disjoint Scope .-> EXP["Exploratory Sensitivity (176 runs): 11 primes 8101..8209 (sens_*.txt, Non-Holm)"]
+  S24["Unified 24h Suite (1,862 runs): 19 primes 8101..8269 across 15 stages (7 Holm Families, 202 tests)"] -. Unpooled Archive .-> ARCH["Earlier 12h Mobility & Sensitivity Suites (1,216 + 176 runs, separate energy sizing)"]
 """,
 }
 
@@ -205,51 +202,49 @@ def build_all_diagrams() -> None:
     for k, mmd_txt in MMD_SPECS.items():
         (MMD_DIR / f"{k}.mmd").write_text(mmd_txt.strip() + "\n", encoding="utf-8")
 
-    # Fig 01: Layered Management-Substrate Architecture
+    # Fig 01: Three-Layer System Architecture
     fig, ax = make_diagram_canvas(
-        "Figure 01: ADTNM Layered Autonomic Management Architecture",
-        "IETF RFC 9675 & IRTF RFC 7575-inspired decoupling across 25 routing + 4 report Java classes",
+        "Figure 01: ADTNM Three-Layer Autonomic Management Architecture",
+        "RFC 9675 & RFC 7575-inspired separation across 40 routing + 4 report Java classes & Option E1 EnergyModel",
     )
-    draw_box(ax, 0.06, 0.72, 0.88, 0.14, "4. OBSERVABILITY & AUDIT REPORTING\nDtnmaAuditReport (21-col ARI)  |  DtnmaMetricsReport (Cohorts / CDFs)  |  DtnmaRecoveryTimelineReport", fc="#F5F3FF", ec=OI["purple"], bold=True)
-    draw_box(ax, 0.06, 0.45, 0.88, 0.21, "3. LOCAL AUTONOMIC COORDINATOR (DtnmaAgent)", fc="#EFF6FF", ec=OI["blue"], bold=False)
+    draw_box(ax, 0.06, 0.72, 0.88, 0.14, "OBSERVABILITY, FATE CONSERVATION & AUDIT STREAM\nDtnmaMetricsReport (6-Way Fate + Option E1 Energy)  |  DtnmaAuditReport (21-col ARI)  |  DtnmaRecoveryTimelineReport", fc="#F5F3FF", ec=OI["purple"], bold=True)
+    draw_box(ax, 0.06, 0.45, 0.88, 0.21, "LAYER 3: POLICY (M2-Mob / SRL)   &   LAYER 2: ADTNM MANAGEMENT ENGINE (DtnmaAgent)", fc="#EFF6FF", ec=OI["blue"], bold=False)
     ax.texts[-1].set_position((0.5, 0.625))
     ax.texts[-1].set_fontweight("bold")
-    draw_box(ax, 0.09, 0.48, 0.19, 0.11, "15 EDDs Sampler\n(Mob + Buf + Eng)", fc="#FFFFFF", ec=OI["sky"], fontsize=8.5)
-    draw_box(ax, 0.32, 0.48, 0.19, 0.11, "M2_MOBILITY_AWARE\nor SRL Rules (1.0 s)", fc="#FFFFFF", ec=OI["blue"], fontsize=8.5)
-    draw_box(ax, 0.55, 0.48, 0.19, 0.11, "Safety Shield\n(S1-S4 + Liveness)", fc="#FEF3C7", ec=OI["orange"], fontsize=8.5, bold=True)
-    draw_box(ax, 0.77, 0.48, 0.14, 0.11, "Profile\nP0 .. P7", fc="#ECFDF5", ec=OI["green"], fontsize=8.5, bold=True)
-    draw_arrow(ax, 0.28, 0.535, 0.32, 0.535)
-    draw_arrow(ax, 0.51, 0.535, 0.55, 0.535)
+    draw_box(ax, 0.09, 0.48, 0.20, 0.11, "15 EDDs Sampler\n(trackDeliveryPreds=false)\nBuf + Eng + Contact/ICT", fc="#FFFFFF", ec=OI["sky"], fontsize=8.0)
+    draw_box(ax, 0.32, 0.48, 0.20, 0.11, "Layer 3: M2-Mob Policy\n(1 Hz Closed-Form / SRL)\nProposes Profile P0..P7", fc="#FFFFFF", ec=OI["blue"], fontsize=8.0)
+    draw_box(ax, 0.55, 0.48, 0.19, 0.11, "Layer 2: Safety Shield\n(S1-S4 + Liveness P0)\n16B Beacons + 4B ACKs", fc="#FEF3C7", ec=OI["orange"], fontsize=8.0, bold=True)
+    draw_box(ax, 0.77, 0.48, 0.14, 0.11, "Intent\nP0 .. P7", fc="#ECFDF5", ec=OI["green"], fontsize=8.4, bold=True)
+    draw_arrow(ax, 0.29, 0.535, 0.32, 0.535)
+    draw_arrow(ax, 0.52, 0.535, 0.55, 0.535)
     draw_arrow(ax, 0.74, 0.535, 0.77, 0.535)
-    draw_box(ax, 0.06, 0.25, 0.88, 0.14, "2. SUBSTRATE ADAPTER LAYER\nDtnmaManagedRouter Contract  |  Managed*Router (mean 245.8 non-comment LOC)  |  4-Tier Queue + ACK Prune", fc="#ECFDF5", ec=OI["green"], bold=True)
-    draw_box(ax, 0.06, 0.06, 0.88, 0.13, "1. FORWARDING & PHYSICAL SUBSTRATE (The ONE)\nSprayAndWait  |  PRoPHETv2 (RFC 6693)  |  MaxProp  |  Epidemic  |  DTNHost Energy/Radio", fc="#FFF7ED", ec=OI["vermillion"], bold=True)
+    draw_box(ax, 0.06, 0.25, 0.88, 0.14, "LAYER 1: THIN PROTOCOL ADAPTERS (DtnmaManagedRouter)\nManagedSprayAndWait (L_crit=6) | ManagedProphetV2 | ManagedMaxProp | ManagedEpidemic + Crit Eviction Lock", fc="#ECFDF5", ec=OI["green"], bold=True, fontsize=8.5)
+    draw_box(ax, 0.06, 0.06, 0.88, 0.13, "PHYSICAL & FORWARDING SUBSTRATE (The ONE Simulator + Option E1 Patched ActiveRouter / EnergyModel)\nExact Energy Balance (3.6 uJ/B Control TX Debit)  |  Native Spray, PRoPHETv2, Dijkstra MaxProp, & Epidemic Paths", fc="#FFF7ED", ec=OI["vermillion"], bold=True, fontsize=8.4)
     draw_arrow(ax, 0.30, 0.19, 0.30, 0.25, "Hooks")
     draw_arrow(ax, 0.18, 0.39, 0.18, 0.48, "15 EDDs")
     draw_arrow(ax, 0.84, 0.48, 0.84, 0.39, "L, bp, ing")
-    draw_arrow(ax, 0.64, 0.59, 0.64, 0.72, "ARI Trace")
+    draw_arrow(ax, 0.64, 0.59, 0.64, 0.72, "ARI & Fate")
     save_fig(fig, "fig01_architecture_overview")
 
-    # Fig 02: Three Timescales
-    fig, ax = make_diagram_canvas("Figure 02: Three Coupled Control Timescales in ADTNM", "Why 1.0 s local coordination prevents remote surge lag and battery collapse")
-    draw_box(ax, 0.06, 0.58, 0.26, 0.24, "Fast Protection\n(Every 0.1s-0.5s Tick)\n\n• CheckReceiving reserve\n• ACK-first safe eviction\n• 4B ACK dupe prune", fc="#ECFDF5", ec=OI["green"])
-    draw_box(ax, 0.37, 0.58, 0.26, 0.24, "Local Coordinator\n(1.0 s Decision Cadence)\n\n• 15 EDDs EWMA & TTD\n• M2-Mob or SRL rules\n• Hard Shield S1..S4", fc="#EFF6FF", ec=OI["blue"])
-    draw_box(ax, 0.68, 0.58, 0.26, 0.24, "Remote Manager Overlay\n(Minutes to Hours Delay)\n\n• Unicast CTRL_UPDATE_\n• Multi-hop DTN lag\n• PRIO 110 Overlay Slot", fc="#FFF7ED", ec=OI["orange"])
-    draw_box(ax, 0.10, 0.14, 0.80, 0.25, "Env 1 Stress Empirical Contrast (n=19, 12h):  M2-Mob sustains 102.42 alive, 70.18% Bulk, 67.22% Event C\nvs M1-Remote (90.89 alive, collapses to 50.07% during Event C) & M2-SRL (84.00 alive, 66.50% Bulk)", fc="#F8FAFC", ec=OI["vermillion"], fontsize=9.3)
-    draw_arrow(ax, 0.19, 0.58, 0.25, 0.39, "Instant guard")
-    draw_arrow(ax, 0.50, 0.58, 0.50, 0.39, "1.0s coordination")
-    draw_arrow(ax, 0.81, 0.58, 0.75, 0.39, "Delayed arrival")
+    # Fig 02: Coupled Timescales
+    fig, ax = make_diagram_canvas("Figure 02: Control Timescales & 24-Hour Pure Local Coordination", "Why sub-second buffer locks plus 1 Hz mobility-aware throttling eliminate critical drops & double survival")
+    draw_box(ax, 0.06, 0.58, 0.26, 0.24, "Fast Buffer & Link Tick\n(Every 0.5 s Simulation Step)\n\n• Emergency Crit Reclamation\n• ACK-First Safe Eviction\n• 4B ACK Dupe Pruning", fc="#ECFDF5", ec=OI["green"])
+    draw_box(ax, 0.37, 0.58, 0.26, 0.24, "Local Autonomic Loop\n(1.0 s Decision Cadence)\n\n• 15 EDDs (EWMA & ICT/Dur)\n• M2-Mob / SRL Proposal\n• Hard Shield S1..S4", fc="#EFF6FF", ec=OI["blue"])
+    draw_box(ax, 0.68, 0.58, 0.26, 0.24, "Remote Overlay Hook\n(Optional; Off in suite24h)\n\n• downlink_created = 0\n• Pure local autonomy in 24h\n• Retained in agent API", fc="#F1F5F9", ec=OI["slate"])
+    draw_box(ax, 0.08, 0.14, 0.84, 0.25, "24-Hour Center Outcome (SnW, N=126, B=10M/30M, TTL=300m, n=19):  Level 2 Static removes buffer evictions (0.0 lost)\nbut stays at 51.95/120 alive; Level 3 M2-Mob cuts data-TX energy -39.1% -> 106.37/120 alive, 96.92% Crit, 76.34% Bulk.", fc="#F8FAFC", ec=OI["vermillion"], fontsize=9.1)
+    draw_arrow(ax, 0.19, 0.58, 0.25, 0.39, "Tier 1 Safety")
+    draw_arrow(ax, 0.50, 0.58, 0.50, 0.39, "1 Hz Adaptation")
+    draw_arrow(ax, 0.81, 0.58, 0.75, 0.39, "Zero downlink")
     save_fig(fig, "fig02_three_timescales")
 
-    # Fig 03: Intervention Tiers
-    fig, ax = make_diagram_canvas("Figure 03: Additive Intervention Tiers (DtnmaConfig.InterventionTier)", "Progressive separation of priority protection, energy/ingress shielding, and replica caps")
-    draw_box(ax, 0.05, 0.45, 0.19, 0.30, "Stock Router\n(Unmanaged)\n\nEpidemic / PRoPHET /\nMaxProp / SnW\nDrops CRIT_ under load", fc="#F1F5F9", ec=OI["slate"])
-    draw_box(ax, 0.28, 0.45, 0.21, 0.30, "Tier 1: Protection Only\n\n• Priority crit reserve\n• Byte overshoot guard\n• 4B ACK pruning\nZero core routing edits", fc="#EFF6FF", ec=OI["sky"])
-    draw_box(ax, 0.53, 0.45, 0.21, 0.30, "Tier 2: + Ingress/Energy\n\n• BULK_ ingress modes\n• S1-S4 Shield\n• Energy-horizon gate\nPreserves battery fleet", fc="#ECFDF5", ec=OI["green"], bold=True)
-    draw_box(ax, 0.78, 0.45, 0.18, 0.30, "Tier 3: + Replica Caps\n\n• Dynamic L quota\n• Contact-duration caps\n• Sparse boost (L=8)\nFull M2-Mob control", fc="#FFF7ED", ec=OI["orange"])
-    draw_arrow(ax, 0.24, 0.60, 0.28, 0.60)
-    draw_arrow(ax, 0.49, 0.60, 0.53, 0.60)
-    draw_arrow(ax, 0.74, 0.60, 0.78, 0.60)
-    draw_box(ax, 0.05, 0.14, 0.91, 0.18, "F4 Cross-Substrate Proof (n=19): Wrapping Stock Substrates eliminates unique_critical_lost (70.8-124.0 -> 0.0)\nand lifts CritDel +24.94 pp (SnW), +63.56 pp (PRoPHETv2), +33.18 pp (MaxProp), +53.71 pp (Epidemic)", fc="#F8FAFC", ec=OI["blue"], fontsize=9.1)
+    # Fig 03: Three-Level Decomposition
+    fig, ax = make_diagram_canvas("Figure 03: Three-Level Architectural & Policy Decomposition (F1b, 24h)", "Isolating native forwarding, static critical protection (Level 2), and adaptive M2-Mob control (Level 3)")
+    draw_box(ax, 0.05, 0.45, 0.24, 0.30, "Level 1: Stock Forwarding\n(Unmodified Substrates)\n\nSnW / PRoPHETv2 / MaxProp /\nEpidemic\nEvicts 96-250 uniq CRIT_;\n0-52/120 survive at 24h", fc="#F1F5F9", ec=OI["slate"])
+    draw_box(ax, 0.34, 0.45, 0.27, 0.30, "Level 2: Static ADTNM\n(M0_STATIC, Tier 1)\n\n• Critical Eviction Lock\n• Emergency Reclamation\n• 4B Delayed ACK Pruning\nZero routing/TX throttle ->\n0.0 crit evicted, 0 survival gain", fc="#EFF6FF", ec=OI["sky"])
+    draw_box(ax, 0.66, 0.45, 0.29, 0.30, "Level 3: Adaptive M2-Mob\n(Tier 3 + Peer Backpressure)\n\n• 1 Hz P0..P5 Intent Selection\n• S1..S4 Shield & SoC<0.20 Hold\n• 16B Beacon Peer Gating\n* Contact-Duration Quota L\nDoubles SnW alive -> 106.37", fc="#ECFDF5", ec=OI["green"], bold=True)
+    draw_arrow(ax, 0.29, 0.60, 0.34, 0.60, "+Static")
+    draw_arrow(ax, 0.61, 0.60, 0.66, 0.60, "+M2-Mob")
+    draw_box(ax, 0.05, 0.14, 0.90, 0.18, "F1/F1b Center & F2 3x3 Verification (684 Managed Runs): 0.0 unique critical buffer evictions across all 36 (Buffer, TTL) cells.\nM2-Mob adds +5.47 pp (SnW), +35.05 pp (PRoPHETv2), +20.64 pp (MaxProp), +28.05 pp (Epidemic) CritDel over Static.", fc="#F8FAFC", ec=OI["blue"], fontsize=9.0)
     save_fig(fig, "fig03_intervention_tiers")
 
     # Fig 04: EDD to Profile Pipeline
@@ -348,35 +343,35 @@ def build_all_diagrams() -> None:
     save_fig(fig, "fig09_atomic_replay_flow")
 
     # Fig 10: Adapter Composition
-    fig, ax = make_diagram_canvas("Figure 10: Composition Pattern vs. Custom Subclass Re-Implementation")
-    draw_box(ax, 0.06, 0.50, 0.41, 0.32, "ADTNM Composition Adapters (4 Substrates)\n\nManagedSprayAndWaitRouter (233 LOC)\nManagedProphetV2Router (244 LOC)\nManagedMaxPropRouter (305 LOC)\nManagedEpidemicRouter (201 LOC)", fc="#DCFCE7", ec=OI["green"])
-    draw_box(ax, 0.53, 0.50, 0.41, 0.32, "Why DtnmaManagedRouter Works\n\n• Keeps native Dijkstra / PRoPHET / Spray logic\n• Intercepts checkReceiving, eviction, relay\n• Eliminates unique_critical_lost -> 0.0\n  across all 4 routers (F4, n=19 seeds)", fc="#EFF6FF", ec=OI["blue"])
-    draw_box(ax, 0.06, 0.14, 0.88, 0.22, "Shared DtnmaAgent Engine (956 non-comment LOC) + Mobility Coordinator / SRL\nLifts CritDel by +24.94 pp (SnW), +63.56 pp (PRoPHETv2), +33.18 pp (MaxProp), and +53.71 pp (Epidemic)\nwhile slashing Epidemic overhead from 172.8x to 53.8x", fc="#FEF3C7", ec=OI["orange"], bold=True)
+    fig, ax = make_diagram_canvas("Figure 10: Adapter Composition & Cross-Substrate 24-Hour Results (F1, N=126)")
+    draw_box(ax, 0.06, 0.50, 0.41, 0.32, "ADTNM Thin Adapters (trackDeliveryPreds=false)\n\nManagedSprayAndWaitRouter (233 LOC)\nManagedProphetV2Router (244 LOC)\nManagedMaxPropRouter (305 LOC)\nManagedEpidemicRouter (201 LOC)", fc="#DCFCE7", ec=OI["green"])
+    draw_box(ax, 0.53, 0.50, 0.41, 0.32, "Why DtnmaManagedRouter Works\n\n• Keeps native Dijkstra / PRoPHET / Spray logic\n• Governs admission, eviction, & peer backpressure\n• Zero unique critical buffer evictions across\n  all 684 managed 3x3 runs (n=19 seeds)", fc="#EFF6FF", ec=OI["blue"])
+    draw_box(ax, 0.06, 0.14, 0.88, 0.22, "Shared DtnmaAgent Engine (1,046 non-comment LOC) + M2-Mob Coordinator\n24h Center CritDel vs Stock: +20.57 pp (SnW), +62.49 pp (PRoPHETv2), +24.27 pp (MaxProp), +51.00 pp (Epidemic)\nwhile cutting Epidemic overhead from 189.2 to 66.2 and doubling SnW survival (51.95 -> 106.37/120)", fc="#FEF3C7", ec=OI["orange"], bold=True)
     draw_arrow(ax, 0.26, 0.50, 0.35, 0.36, "Delegates hooks")
     save_fig(fig, "fig10_adapter_composition")
 
-    # Fig 11: Control Paradigms Comparison
-    fig, ax = make_diagram_canvas("Figure 11: Controller Paradigms Compared in Env 1 Stress (n = 19, 12 h)")
+    # Fig 11: Control & Baseline Comparison (24h Center, SnW)
+    fig, ax = make_diagram_canvas("Figure 11: Center Operating-Point Controllers & Baselines (SnW, 24h, n = 19)")
     modes = [
-        ("M0b-Static (Protection Only, Static L=6)", "54.95/126 alive  |  96.49% CritDel  |  76.09% BulkDel  |  0 lost", "#FEE2E2", OI["vermillion"]),
-        ("M0e-25 (Static Energy SoC < 0.25 Cutoff Only)", "84.32/126 alive  |  98.00% CritDel  |  62.11% BulkDel  |  58.08% EvC", "#FFEDD5", OI["orange"]),
-        ("M1-Remote (Delayed Unicast CTRL_UPDATE_ Waves)", "90.89/126 alive  |  97.91% CritDel  |  73.85% BulkDel  |  50.07% EvC", "#FFF7ED", OI["purple"]),
-        ("M2-SRL (Local 1 s Declarative State Rules)", "84.00/126 alive  |  97.52% CritDel  |  66.50% BulkDel  |  67.33% EvC", "#EFF6FF", OI["blue"]),
-        ("M2-Mob (Closed-Form Mobility Coordinator + Shield)", "102.42/126 alive (+18.42 vs SRL)  |  98.48% CritDel  |  70.18% BulkDel  |  67.22% EvC", "#DCFCE7", OI["green"]),
+        ("Stock SprayAndWaitRouter (Unmanaged)", "51.95/120 alive  |  76.35% CritDel  |  72.92% BulkDel  |  96.1 uniq crit evicted", "#F1F5F9", OI["slate"]),
+        ("ManagedSnWStaticRouter (M0_STATIC, Tier 1)", "51.95/120 alive  |  91.45% CritDel  |  75.18% BulkDel  |  0.0 crit evicted", "#EFF6FF", OI["sky"]),
+        ("KFCongSnWRouter (Kalman Congestion SOTA)", "58.00/120 alive  |  77.53% CritDel  |  78.35% BulkDel  |  93.7 crit evicted", "#FFEDD5", OI["orange"]),
+        ("ManagedSnWSrlRouter (M2-SRL Rules)", "95.16/120 alive  |  96.40% CritDel  |  72.67% BulkDel  |  0.0 crit evicted", "#FEF3C7", OI["purple"]),
+        ("ManagedSprayAndWaitRouter (M2-Mob Joint)", "106.37/120 alive (+48.37 vs KF)  |  96.92% CritDel  |  76.34% BulkDel  |  0.0 evicted", "#DCFCE7", OI["green"]),
     ]
     for i, (mt, ms, fc, ec) in enumerate(modes):
         y = 0.72 - i * 0.145
-        draw_box(ax, 0.06, y, 0.88, 0.11, f"{mt}\n{ms}", fc=fc, ec=ec, fontsize=9.0, bold=(i == 4))
+        draw_box(ax, 0.06, y, 0.88, 0.11, f"{mt}\n{ms}", fc=fc, ec=ec, fontsize=8.8, bold=(i == 4))
     save_fig(fig, "fig11_dissemination_modes")
 
     # Fig 13: Codebase DAG
-    fig, ax = make_diagram_canvas("Figure 13: ADTNM Package & Class Dependency DAG (29 Java Files, 5,660 Non-Comment LOC)")
-    draw_box(ax, 0.06, 0.72, 0.88, 0.13, "Value Objects & Config:  DtnmaConfig (26 keys)  |  ControlAction  |  DtnmaPolicyProfile (P0-P7)  |  DtnmaContactBeacon (16B)", fc="#F8FAFC", ec=OI["slate"])
+    fig, ax = make_diagram_canvas("Figure 13: ADTNM Package & Class Dependency DAG (44 Java Files, 6,794 Non-Comment LOC)")
+    draw_box(ax, 0.06, 0.72, 0.88, 0.13, "Value Objects & Config:  DtnmaConfig (30 keys)  |  ControlAction  |  DtnmaPolicyProfile (P0-P7)  |  DtnmaContactBeacon (16B)", fc="#F8FAFC", ec=OI["slate"])
     draw_box(ax, 0.06, 0.51, 0.39, 0.14, "Rule AST\nPredicateExpression -> StateBasedRule\n-> DtnmaRuleParser", fc="#EFF6FF", ec=OI["sky"])
     draw_box(ax, 0.55, 0.51, 0.39, 0.14, "Telemetry & Guard\nEddTelemetrySampler (15 EDDs)\nDtnmaSafetyShield (S1-S4)", fc="#FEF3C7", ec=OI["orange"])
-    draw_box(ax, 0.18, 0.27, 0.64, 0.16, "Orchestrator Core:  DtnmaAgent (M2-Mob / M2-SRL / M1 / M0)  <-->  DtnmaManagedRouter", fc="#DCFCE7", ec=OI["green"], bold=True)
-    draw_box(ax, 0.06, 0.07, 0.43, 0.13, "Substrates (15 files): Managed*Router (4), DtnmaRouter + 8 Presets, CA-SnW", fc="#EFF6FF", ec=OI["blue"], fontsize=8.4)
-    draw_box(ax, 0.52, 0.07, 0.42, 0.13, "Reports (4 files): DtnmaMetrics, DtnmaAudit, Timeline, Decision", fc="#FFEDD5", ec=OI["vermillion"], fontsize=8.4)
+    draw_box(ax, 0.16, 0.27, 0.68, 0.16, "Orchestrator Core:  DtnmaAgent (1,046 LOC)  <-->  DtnmaManagedRouter  +  Patched EnergyModel", fc="#DCFCE7", ec=OI["green"], bold=True)
+    draw_box(ax, 0.06, 0.07, 0.45, 0.13, "Substrates (30 files): Managed* (8), SnW Ablations (8), Legacy M* (8), KF/CA (4)", fc="#EFF6FF", ec=OI["blue"], fontsize=8.0)
+    draw_box(ax, 0.54, 0.07, 0.40, 0.13, "Reports (4 files, 1,956 LOC): Metrics, Audit, Timeline, Decision", fc="#FFEDD5", ec=OI["vermillion"], fontsize=8.0)
     draw_arrow(ax, 0.25, 0.51, 0.40, 0.43)
     draw_arrow(ax, 0.74, 0.51, 0.60, 0.43)
     draw_arrow(ax, 0.40, 0.27, 0.27, 0.20)
@@ -385,10 +380,10 @@ def build_all_diagrams() -> None:
 
     # Fig 14: Seed Governance
     fig, ax = make_diagram_canvas("Figure 14: Seed Isolation & Statistical Family Governance (SEED_ROLES.md)")
-    draw_box(ax, 0.05, 0.44, 0.42, 0.34, "Confirmatory Mobility Suite (1,216 Runs)\n\n• 19 Primes: 8101..8269 (coprime to {4, 8, 10})\n• 9 mob_*.txt scenarios across 4 environments +\n  Cross-Substrate + Scalability (N=60..500)\n• 8 Predeclared Holm-Bonferroni Families\n  (F1..F5, 112 confirmatory paired tests)", fc="#DCFCE7", ec=OI["green"], bold=True, fontsize=8.8)
-    draw_box(ax, 0.53, 0.44, 0.42, 0.34, "Exploratory Sensitivity Sweeps (176 Runs)\n\n• First 11 Matched Primes: 8101..8209\n• Strictly isolated from Holm confirmatory pools\n• sens_range_{20m,55m}.txt (BT range sweep)\n• sens_energy_{075x,135x}.txt (battery sweep)\n• Exposes 0.75x survival-vs-bulk tradeoff", fc="#FEF3C7", ec=OI["orange"], fontsize=8.8)
-    draw_arrow(ax, 0.47, 0.61, 0.53, 0.61, "Isolated")
-    draw_box(ax, 0.10, 0.14, 0.80, 0.18, "Stochastic Discipline: MovementModel.rngSeed varies per trajectory while traffic & energy stay matched.\nIntegrity Verified: 4,864 + 704 files, 0 zero-size, SHA-256 manifest (2,432 checks, 0 mismatches).", fc="#EFF6FF", ec=OI["blue"], fontsize=9.0)
+    draw_box(ax, 0.05, 0.44, 0.45, 0.34, "Unified 24-Hour Confirmatory Suite (1,862 Runs)\n\n• 19 Primes: 8101..8269 (coprime to {2, 4, 8})\n• 15 Stages: 3x3 Factorial (1,368) + Controls (152) +\n  4-Arm LOO (76) + Scale 60..500 (228) + KFCong (38)\n• 7 Predeclared Holm-Bonferroni Families (202 tests)", fc="#DCFCE7", ec=OI["green"], bold=True, fontsize=8.5)
+    draw_box(ax, 0.54, 0.44, 0.41, 0.34, "Strict Non-Pooling Boundaries\n\n• Dev seeds 4001..4021: excluded from tables\n• Earlier 12h Mobility Suite (1,216 runs) &\n  Sensitivity Sweeps (176 runs): strictly unpooled\n  (different battery budgets & wave setups)", fc="#FEF3C7", ec=OI["orange"], fontsize=8.5)
+    draw_arrow(ax, 0.50, 0.61, 0.54, 0.61, "Unpooled")
+    draw_box(ax, 0.08, 0.14, 0.84, 0.18, "Audit & Conservation Verified Across 1,862 / 1,862 Runs:  max_crit_fate_err = 0.0,  max_bulk_fate_err = 0.0,\nmax_energy_cons_err = 0.000100 J (Option E1 exact physical balance),  zero primary KPI NaNs.", fc="#EFF6FF", ec=OI["blue"], fontsize=8.9)
     save_fig(fig, "fig14_seed_governance")
 
 

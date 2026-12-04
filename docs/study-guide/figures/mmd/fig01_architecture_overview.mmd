@@ -1,23 +1,19 @@
 flowchart TB
-  subgraph L4["4. Observability & Audit Reporting"]
+  subgraph OBS["Observability, Fate Conservation & Audit Plane"]
     R1["DtnmaAuditReport (21-col ARI TSV)"]
-    R2["DtnmaMetricsReport (Cohorts / CDFs / Energy)"]
-    R3["DtnmaRecoveryTimelineReport"]
+    R2["DtnmaMetricsReport (6-Way Fate + Option E1 Energy + 5-Axis Overhead)"]
+    R3["DtnmaRecoveryTimelineReport (300 s Health Trajectories)"]
   end
-  subgraph L3["3. Local Autonomic Coordinator (DtnmaAgent)"]
-    EDD["EddTelemetrySampler (15 EDDs)"]
-    COORD["M2_MOBILITY_AWARE Coordinator / SRL Rules"]
-    SHIELD["DtnmaSafetyShield (S1..S4 + Liveness P0)"]
-    PROF["Active Control Profile (P0..P7)"]
-    EDD --> COORD --> SHIELD --> PROF
+  subgraph L3["Layer 3: M2-Mob Policy Coordinator (1 Hz Closed-Form)"]
+    EDD["EddTelemetrySampler (15 EDDs, trackDeliveryPreds=false)"]
+    COORD["M2_MOBILITY_AWARE / SRL Rules -> Profile P0..P7"]
   end
-  subgraph L2["2. Substrate Adapter Layer"]
-    MR["DtnmaManagedRouter Hooks + 4-Tier Queue + ByteBudget"]
+  subgraph L2["Layer 2: ADTNM Framework (DtnmaAgent + DtnmaSafetyShield)"]
+    SHIELD["Safety Shield (S1..S4) + 16 B Beacons + 4 B Delayed ACKs + Crit Lock"]
   end
-  subgraph L1["1. Forwarding & Physical Substrates (The ONE)"]
-    SUB["SprayAndWait | PRoPHETv2 | MaxProp | Epidemic | DtnmaRouter"]
+  subgraph L1["Layer 1: Thin Protocol Adapters & Physical Substrate (The ONE)"]
+    SUB["Managed{SprayAndWait, ProphetV2, MaxProp, Epidemic} + Option E1 EnergyModel"]
   end
   L1 <--> L2
-  L2 --> EDD
-  PROF --> MR
-  SHIELD --> R1
+  L2 --> EDD --> COORD --> SHIELD --> L1
+  SHIELD --> OBS

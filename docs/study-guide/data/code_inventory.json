@@ -1,10 +1,10 @@
 {
-  "documented_commit": "4a9941720ae977ed6385f995d58310c128e243fe",
-  "documented_commit_short": "4a99417",
+  "documented_commit": "58116d0d2a555233cc4a3ac5e0f1ce65ba69feb2",
+  "documented_commit_short": "58116d0",
   "branch": "main",
-  "campaign_id": "mobility_suite_1216_plus_sensitivity_176",
-  "doc_date": "2026-11-28",
-  "file_count": 74,
+  "campaign_id": "suite24h_1862_runs_202_tests",
+  "doc_date": "2026-12-04",
+  "file_count": 111,
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/user-story.md",
@@ -17,9 +17,9 @@
     {
       "path": ".github/workflows/ci.yml",
       "ext": ".yml",
-      "size_bytes": 2054,
-      "total_lines": 51,
-      "noncomment_loc": 41,
+      "size_bytes": 2131,
+      "total_lines": 52,
+      "noncomment_loc": 42,
       "meta": {}
     },
     {
@@ -33,7 +33,7 @@
     {
       "path": "CLAIMS_LEDGER.md",
       "ext": ".md",
-      "size_bytes": 3202,
+      "size_bytes": 3932,
       "total_lines": 28,
       "noncomment_loc": 17,
       "meta": {}
@@ -47,65 +47,57 @@
       "meta": {}
     },
     {
-      "path": "figures/fig01_overall_performance.png",
+      "path": "docs/ARCHITECTURE_AND_MECHANISM_SPEC.md",
+      "ext": ".md",
+      "size_bytes": 31492,
+      "total_lines": 214,
+      "noncomment_loc": 150,
+      "meta": {}
+    },
+    {
+      "path": "figures/fig1_three_level_decomposition.png",
       "ext": ".png",
-      "size_bytes": 336678,
+      "size_bytes": 370233,
       "total_lines": 0,
       "noncomment_loc": 0,
       "meta": {}
     },
     {
-      "path": "figures/fig02_reliability_resource_tradeoff.png",
+      "path": "figures/fig2_factorial_3x3_heatmaps.png",
       "ext": ".png",
-      "size_bytes": 197122,
+      "size_bytes": 574960,
       "total_lines": 0,
       "noncomment_loc": 0,
       "meta": {}
     },
     {
-      "path": "figures/fig03_temporal_behaviour.png",
+      "path": "figures/fig3_critical_fate_and_effects.png",
       "ext": ".png",
-      "size_bytes": 572409,
+      "size_bytes": 485895,
       "total_lines": 0,
       "noncomment_loc": 0,
       "meta": {}
     },
     {
-      "path": "figures/fig04_paired_effect_sizes.png",
+      "path": "figures/fig4_temporal_dynamics_24h.png",
       "ext": ".png",
-      "size_bytes": 164573,
+      "size_bytes": 1758495,
       "total_lines": 0,
       "noncomment_loc": 0,
       "meta": {}
     },
     {
-      "path": "figures/fig05_ablation_analysis.png",
+      "path": "figures/fig5_scalability_and_overhead.png",
       "ext": ".png",
-      "size_bytes": 265722,
+      "size_bytes": 612484,
       "total_lines": 0,
       "noncomment_loc": 0,
       "meta": {}
     },
     {
-      "path": "figures/fig06_cross_substrate.png",
+      "path": "figures/fig6_mechanism_ablation_attribution.png",
       "ext": ".png",
-      "size_bytes": 234878,
-      "total_lines": 0,
-      "noncomment_loc": 0,
-      "meta": {}
-    },
-    {
-      "path": "figures/fig07_scalability.png",
-      "ext": ".png",
-      "size_bytes": 320606,
-      "total_lines": 0,
-      "noncomment_loc": 0,
-      "meta": {}
-    },
-    {
-      "path": "figures/fig08_sensitivity_exploratory.png",
-      "ext": ".png",
-      "size_bytes": 300520,
+      "size_bytes": 728811,
       "total_lines": 0,
       "noncomment_loc": 0,
       "meta": {}
@@ -121,9 +113,9 @@
     {
       "path": "install.py",
       "ext": ".py",
-      "size_bytes": 20723,
-      "total_lines": 500,
-      "noncomment_loc": 425,
+      "size_bytes": 27132,
+      "total_lines": 538,
+      "noncomment_loc": 462,
       "meta": {
         "functions": [
           {
@@ -189,22 +181,22 @@
           {
             "name": "get_tracked_file_pairs",
             "start_line": 207,
-            "end_line": 229
+            "end_line": 233
           },
           {
             "name": "audit_status",
-            "start_line": 231,
-            "end_line": 269
+            "start_line": 235,
+            "end_line": 273
           },
           {
             "name": "sync_back_to_repo",
-            "start_line": 271,
-            "end_line": 303
+            "start_line": 275,
+            "end_line": 307
           },
           {
             "name": "main",
-            "start_line": 305,
-            "end_line": 497
+            "start_line": 309,
+            "end_line": 535
           }
         ],
         "classes": []
@@ -229,9 +221,9 @@
     {
       "path": "README.md",
       "ext": ".md",
-      "size_bytes": 10098,
-      "total_lines": 145,
-      "noncomment_loc": 83,
+      "size_bytes": 10543,
+      "total_lines": 137,
+      "noncomment_loc": 77,
       "meta": {}
     },
     {
@@ -1377,11 +1369,1332 @@
       }
     },
     {
+      "path": "scenarios/suite24h/s1_b10m_t120.txt",
+      "ext": ".txt",
+      "size_bytes": 5677,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B10M_T120_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b10m_t120",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s1_b10m_t300.txt",
+      "ext": ".txt",
+      "size_bytes": 5677,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B10M_T300_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b10m_t300",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s1_b10m_t720.txt",
+      "ext": ".txt",
+      "size_bytes": 5677,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B10M_T720_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b10m_t720",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s1_b20m_t120.txt",
+      "ext": ".txt",
+      "size_bytes": 5677,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B20M_T120_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b20m_t120",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s1_b20m_t300.txt",
+      "ext": ".txt",
+      "size_bytes": 5677,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B20M_T300_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b20m_t300",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s1_b20m_t720.txt",
+      "ext": ".txt",
+      "size_bytes": 5677,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B20M_T720_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b20m_t720",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s1_b5m_t120.txt",
+      "ext": ".txt",
+      "size_bytes": 5673,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B5M_T120_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b5m_t120",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s1_b5m_t300.txt",
+      "ext": ".txt",
+      "size_bytes": 5673,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B5M_T300_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b5m_t300",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s1_b5m_t720.txt",
+      "ext": ".txt",
+      "size_bytes": 5673,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S1_B5M_T720_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSprayAndWaitRouter",
+            "ProphetV2Router",
+            "ManagedProphetV2Router",
+            "MaxPropRouter",
+            "ManagedMaxPropRouter",
+            "EpidemicRouter",
+            "ManagedEpidemicRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s1_b5m_t720",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSprayAndWaitRouter",
+                "ProphetV2Router",
+                "ManagedProphetV2Router",
+                "MaxPropRouter",
+                "ManagedMaxPropRouter",
+                "EpidemicRouter",
+                "ManagedEpidemicRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s2_control_ablation_b10m_t300.txt",
+      "ext": ".txt",
+      "size_bytes": 5765,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S2_CtrlAbl_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "ManagedSnWStaticRouter",
+            "ManagedProphetV2StaticRouter",
+            "ManagedMaxPropStaticRouter",
+            "ManagedEpidemicStaticRouter",
+            "ManagedSnWSrlRouter",
+            "ManagedSnWEnergyOnlyRouter",
+            "ManagedSnWBufferOnlyRouter",
+            "ManagedSnWReplicaOnlyRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s2_control_ablation",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 8,
+              "values": [
+                "ManagedSnWStaticRouter",
+                "ManagedProphetV2StaticRouter",
+                "ManagedMaxPropStaticRouter",
+                "ManagedEpidemicStaticRouter",
+                "ManagedSnWSrlRouter",
+                "ManagedSnWEnergyOnlyRouter",
+                "ManagedSnWBufferOnlyRouter",
+                "ManagedSnWReplicaOnlyRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 152
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s2b_mech_ablation_b10m_t300.txt",
+      "ext": ".txt",
+      "size_bytes": 5646,
+      "total_lines": 187,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S2b_MechAbl_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "ManagedSnWNoShortContactCapRouter",
+            "ManagedSnWNoDenseClusterCapRouter",
+            "ManagedSnWNoPeerBackpressureRouter",
+            "ManagedSnWNoEnergyFloorRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s2b_mech_ablation",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 4,
+              "values": [
+                "ManagedSnWNoShortContactCapRouter",
+                "ManagedSnWNoDenseClusterCapRouter",
+                "ManagedSnWNoPeerBackpressureRouter",
+                "ManagedSnWNoEnergyFloorRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 76
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s3_scale_250.txt",
+      "ext": ".txt",
+      "size_bytes": 5617,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S3_Scale250_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSnWStaticRouter",
+            "ManagedSnWSrlRouter",
+            "ManagedSprayAndWaitRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s3_scale_250",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 4,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSnWStaticRouter",
+                "ManagedSnWSrlRouter",
+                "ManagedSprayAndWaitRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 76
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s3_scale_500.txt",
+      "ext": ".txt",
+      "size_bytes": 5583,
+      "total_lines": 187,
+      "noncomment_loc": 149,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S3_Scale500_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSnWStaticRouter",
+            "ManagedSnWSrlRouter",
+            "ManagedSprayAndWaitRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s3_scale_500",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 4,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSnWStaticRouter",
+                "ManagedSnWSrlRouter",
+                "ManagedSprayAndWaitRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 76
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s3_scale_60.txt",
+      "ext": ".txt",
+      "size_bytes": 5601,
+      "total_lines": 188,
+      "noncomment_loc": 150,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S3_Scale60_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "SprayAndWaitRouter",
+            "ManagedSnWStaticRouter",
+            "ManagedSnWSrlRouter",
+            "ManagedSprayAndWaitRouter"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s3_scale_60",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 4,
+              "values": [
+                "SprayAndWaitRouter",
+                "ManagedSnWStaticRouter",
+                "ManagedSnWSrlRouter",
+                "ManagedSprayAndWaitRouter"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 165
+            }
+          ],
+          "total_runs": 76
+        }
+      }
+    },
+    {
+      "path": "scenarios/suite24h/s5_sota_baseline_b10m_t300.txt",
+      "ext": ".txt",
+      "size_bytes": 5076,
+      "total_lines": 179,
+      "noncomment_loc": 142,
+      "meta": {
+        "scenario": {
+          "scenario_name": "S5_SotaBaseline_%%Group.router%%_%%MovementModel.rngSeed%%",
+          "end_time": "86400",
+          "update_interval": "0.5",
+          "router": [
+            "KFCongSnWRouter",
+            "KFCongProphetV2Router"
+          ],
+          "seeds": [
+            "8101",
+            "8111",
+            "8117",
+            "8123",
+            "8147",
+            "8161",
+            "8167",
+            "8171",
+            "8179",
+            "8191",
+            "8209",
+            "8219",
+            "8221",
+            "8231",
+            "8233",
+            "8237",
+            "8243",
+            "8263",
+            "8269"
+          ],
+          "rules_file": "scenarios/rules_vdtn.txt",
+          "report_dir": "reports/suite24h/s5_sota_baseline",
+          "swept": [
+            {
+              "key": "Group.router",
+              "count": 2,
+              "values": [
+                "KFCongSnWRouter",
+                "KFCongProphetV2Router"
+              ],
+              "line": 22
+            },
+            {
+              "key": "MovementModel.rngSeed",
+              "count": 19,
+              "values": [
+                "8101",
+                "8111",
+                "8117",
+                "8123",
+                "8147",
+                "8161",
+                "8167",
+                "8171",
+                "8179",
+                "8191",
+                "8209",
+                "8219",
+                "8221",
+                "8231",
+                "8233",
+                "8237",
+                "8243",
+                "8263",
+                "8269"
+              ],
+              "line": 157
+            }
+          ],
+          "total_runs": 38
+        }
+      }
+    },
+    {
       "path": "SEED_ROLES.md",
       "ext": ".md",
-      "size_bytes": 1791,
-      "total_lines": 14,
-      "noncomment_loc": 6,
+      "size_bytes": 2550,
+      "total_lines": 21,
+      "noncomment_loc": 10,
       "meta": {}
     },
     {
@@ -1558,9 +2871,9 @@
     {
       "path": "src/report/DtnmaMetricsReport.java",
       "ext": ".java",
-      "size_bytes": 59174,
-      "total_lines": 1161,
-      "noncomment_loc": 1036,
+      "size_bytes": 81507,
+      "total_lines": 1560,
+      "noncomment_loc": 1416,
       "meta": {
         "imports": [
           "java.util.ArrayList",
@@ -1572,12 +2885,14 @@
           "java.util.Map",
           "java.util.Set",
           "core.Connection",
+          "core.ConnectionListener",
           "core.DTNHost",
           "core.Message",
           "core.MessageListener",
           "core.Settings",
           "core.SimScenario",
           "core.UpdateListener",
+          "routing.ActiveRouter",
           "routing.DtnmaAgent",
           "routing.DtnmaConfig",
           "routing.DtnmaManagedRouter",
@@ -1591,25 +2906,33 @@
             "kind": "class",
             "name": "DtnmaMetricsReport",
             "extends": "Report",
-            "implements": "MessageListener, UpdateListener",
-            "start_line": 37,
-            "end_line": 1161
+            "implements": "MessageListener, UpdateListener, ConnectionListener",
+            "start_line": 39,
+            "end_line": 1560
           },
           {
             "kind": "class",
             "name": "MsgLifecycleRecord",
             "extends": "",
             "implements": "",
-            "start_line": 43,
-            "end_line": 56
+            "start_line": 45,
+            "end_line": 61
+          },
+          {
+            "kind": "class",
+            "name": "HostContactTracker",
+            "extends": "",
+            "implements": "",
+            "start_line": 63,
+            "end_line": 110
           },
           {
             "kind": "class",
             "name": "EventWindowState",
             "extends": "",
             "implements": "",
-            "start_line": 58,
-            "end_line": 95
+            "start_line": 112,
+            "end_line": 149
           }
         ],
         "methods": [
@@ -1617,127 +2940,155 @@
             "name": "DtnmaMetricsReport",
             "return_type": "<ctor>",
             "params": "",
-            "start_line": 158,
-            "end_line": 161
+            "start_line": 220,
+            "end_line": 223
           },
           {
             "name": "init",
             "return_type": "void",
             "params": "",
-            "start_line": 164,
-            "end_line": 262
+            "start_line": 226,
+            "end_line": 337
           },
           {
             "name": "extractWaveKey",
             "return_type": "String",
             "params": "String msgId",
-            "start_line": 264,
-            "end_line": 274
+            "start_line": 339,
+            "end_line": 349
           },
           {
             "name": "getHostQueueRatio",
             "return_type": "double",
             "params": "DTNHost h",
-            "start_line": 276,
-            "end_line": 281
+            "start_line": 351,
+            "end_line": 360
+          },
+          {
+            "name": "isFieldHost",
+            "return_type": "boolean",
+            "params": "DTNHost h",
+            "start_line": 362,
+            "end_line": 374
           },
           {
             "name": "getHostEnergySoc",
             "return_type": "double",
             "params": "DTNHost h",
-            "start_line": 283,
-            "end_line": 297
+            "start_line": 376,
+            "end_line": 390
           },
           {
             "name": "isHostThrottleActive",
             "return_type": "boolean",
             "params": "DTNHost h",
-            "start_line": 299,
-            "end_line": 307
+            "start_line": 392,
+            "end_line": 400
           },
           {
             "name": "isHostKnownAcked",
             "return_type": "boolean",
             "params": "DTNHost where, Message m",
-            "start_line": 309,
-            "end_line": 316
+            "start_line": 402,
+            "end_line": 409
           },
           {
             "name": "countAliveHosts",
             "return_type": "int",
             "params": "List<DTNHost> hosts",
-            "start_line": 318,
-            "end_line": 328
+            "start_line": 411,
+            "end_line": 421
           },
           {
             "name": "updated",
             "return_type": "void",
             "params": "List<DTNHost> hosts",
-            "start_line": 331,
-            "end_line": 550
+            "start_line": 424,
+            "end_line": 651
           },
           {
             "name": "newMessage",
             "return_type": "void",
             "params": "Message m",
-            "start_line": 553,
-            "end_line": 595
+            "start_line": 654,
+            "end_line": 696
           },
           {
             "name": "messageTransferred",
             "return_type": "void",
             "params": "Message m, DTNHost from, DTNHost to, boolean finalTarget",
-            "start_line": 598,
-            "end_line": 638
+            "start_line": 699,
+            "end_line": 740
           },
           {
             "name": "messageDeleted",
             "return_type": "void",
             "params": "Message m, DTNHost where, boolean dropped",
-            "start_line": 641,
-            "end_line": 679
+            "start_line": 743,
+            "end_line": 798
+          },
+          {
+            "name": "hostsConnected",
+            "return_type": "void",
+            "params": "DTNHost host1, DTNHost host2",
+            "start_line": 801,
+            "end_line": 812
+          },
+          {
+            "name": "hostsDisconnected",
+            "return_type": "void",
+            "params": "DTNHost host1, DTNHost host2",
+            "start_line": 815,
+            "end_line": 828
           },
           {
             "name": "messageTransferAborted",
             "return_type": "void",
             "params": "Message m, DTNHost from, DTNHost to",
-            "start_line": 682,
-            "end_line": 1161
+            "start_line": 831,
+            "end_line": 1560
           },
           {
             "name": "messageTransferStarted",
             "return_type": "void",
             "params": "Message m, DTNHost from, DTNHost to",
-            "start_line": 685,
-            "end_line": 1161
+            "start_line": 834,
+            "end_line": 1560
           },
           {
             "name": "computeMean",
             "return_type": "double",
             "params": "List<Double> vals",
-            "start_line": 687,
-            "end_line": 692
+            "start_line": 836,
+            "end_line": 841
           },
           {
             "name": "computePercentile",
             "return_type": "double",
             "params": "List<Double> vals, double pct",
-            "start_line": 694,
-            "end_line": 700
+            "start_line": 843,
+            "end_line": 849
+          },
+          {
+            "name": "computeCpuHistPercentile",
+            "return_type": "double",
+            "params": "long[] bins, long total, double pct",
+            "start_line": 851,
+            "end_line": 862
           },
           {
             "name": "computeCohortDelivery",
             "return_type": "double",
             "params": "double tStart, double tEnd, boolean criticalOnly, double maxHorizonSec",
-            "start_line": 702,
-            "end_line": 715
+            "start_line": 864,
+            "end_line": 877
           },
           {
             "name": "done",
             "return_type": "void",
             "params": "",
-            "start_line": 718,
-            "end_line": 1160
+            "start_line": 880,
+            "end_line": 1559
           }
         ]
       }
@@ -1745,9 +3096,9 @@
     {
       "path": "src/report/DtnmaRecoveryTimelineReport.java",
       "ext": ".java",
-      "size_bytes": 10436,
-      "total_lines": 260,
-      "noncomment_loc": 229,
+      "size_bytes": 12982,
+      "total_lines": 308,
+      "noncomment_loc": 276,
       "meta": {
         "imports": [
           "java.util.ArrayList",
@@ -1762,6 +3113,7 @@
           "core.MessageListener",
           "core.SimClock",
           "core.UpdateListener",
+          "routing.ActiveRouter",
           "routing.DtnmaAgent",
           "routing.DtnmaConfig",
           "routing.DtnmaManagedRouter",
@@ -1774,24 +3126,24 @@
             "name": "DtnmaRecoveryTimelineReport",
             "extends": "Report",
             "implements": "UpdateListener, MessageListener",
-            "start_line": 28,
-            "end_line": 260
+            "start_line": 29,
+            "end_line": 308
           },
           {
             "kind": "class",
             "name": "MsgEvent",
             "extends": "",
             "implements": "",
-            "start_line": 34,
-            "end_line": 44
+            "start_line": 35,
+            "end_line": 45
           },
           {
             "kind": "class",
             "name": "Snapshot",
             "extends": "",
             "implements": "",
-            "start_line": 46,
-            "end_line": 62
+            "start_line": 47,
+            "end_line": 70
           }
         ],
         "methods": [
@@ -1799,64 +3151,64 @@
             "name": "DtnmaRecoveryTimelineReport",
             "return_type": "<ctor>",
             "params": "",
-            "start_line": 74,
-            "end_line": 77
+            "start_line": 82,
+            "end_line": 85
           },
           {
             "name": "init",
             "return_type": "void",
             "params": "",
-            "start_line": 80,
-            "end_line": 98
+            "start_line": 88,
+            "end_line": 106
           },
           {
             "name": "newMessage",
             "return_type": "void",
             "params": "Message m",
-            "start_line": 101,
-            "end_line": 119
+            "start_line": 109,
+            "end_line": 127
           },
           {
             "name": "messageTransferred",
             "return_type": "void",
             "params": "Message m, DTNHost from, DTNHost to, boolean finalTarget",
-            "start_line": 122,
-            "end_line": 138
+            "start_line": 130,
+            "end_line": 146
           },
           {
             "name": "messageDeleted",
             "return_type": "void",
             "params": "Message m, DTNHost where, boolean dropped",
-            "start_line": 141,
-            "end_line": 260
+            "start_line": 149,
+            "end_line": 308
           },
           {
             "name": "messageTransferAborted",
             "return_type": "void",
             "params": "Message m, DTNHost from, DTNHost to",
-            "start_line": 144,
-            "end_line": 260
+            "start_line": 152,
+            "end_line": 308
           },
           {
             "name": "messageTransferStarted",
             "return_type": "void",
             "params": "Message m, DTNHost from, DTNHost to",
-            "start_line": 147,
-            "end_line": 260
+            "start_line": 155,
+            "end_line": 308
           },
           {
             "name": "updated",
             "return_type": "void",
             "params": "List<DTNHost> hosts",
-            "start_line": 150,
-            "end_line": 230
+            "start_line": 158,
+            "end_line": 277
           },
           {
             "name": "done",
             "return_type": "void",
             "params": "",
-            "start_line": 233,
-            "end_line": 259
+            "start_line": 280,
+            "end_line": 307
           }
         ]
       }
@@ -2074,9 +3426,9 @@
     {
       "path": "src/routing/DtnmaAgent.java",
       "ext": ".java",
-      "size_bytes": 55725,
-      "total_lines": 1134,
-      "noncomment_loc": 956,
+      "size_bytes": 60540,
+      "total_lines": 1229,
+      "noncomment_loc": 1046,
       "meta": {
         "imports": [
           "java.util.ArrayList",
@@ -2091,7 +3443,8 @@
           "core.DTNHost",
           "core.Message",
           "core.Settings",
-          "core.SimClock"
+          "core.SimClock",
+          "routing.util.EnergyModel"
         ],
         "types": [
           {
@@ -2099,8 +3452,8 @@
             "name": "DtnmaAgent",
             "extends": "",
             "implements": "",
-            "start_line": 27,
-            "end_line": 1134
+            "start_line": 28,
+            "end_line": 1229
           }
         ],
         "methods": [
@@ -2108,666 +3461,715 @@
             "name": "DtnmaAgent",
             "return_type": "<ctor>",
             "params": "DtnmaManagedRouter owner, Settings s",
-            "start_line": 108,
-            "end_line": 126
+            "start_line": 119,
+            "end_line": 137
           },
           {
             "name": "DtnmaAgent",
             "return_type": "<ctor>",
             "params": "DtnmaManagedRouter owner, DtnmaAgent proto",
-            "start_line": 131,
-            "end_line": 163
+            "start_line": 142,
+            "end_line": 183
           },
           {
             "name": "applyConfiguredBaselineKnobs",
             "return_type": "void",
             "params": "",
-            "start_line": 165,
-            "end_line": 179
+            "start_line": 185,
+            "end_line": 199
           },
           {
             "name": "ensureSubsystemsInitialized",
             "return_type": "void",
             "params": "",
-            "start_line": 191,
-            "end_line": 205
+            "start_line": 211,
+            "end_line": 225
           },
           {
             "name": "loadRulesFromFile",
             "return_type": "void",
             "params": "String rFile",
-            "start_line": 207,
-            "end_line": 221
+            "start_line": 227,
+            "end_line": 241
           },
           {
             "name": "loadRulesFromString",
             "return_type": "void",
             "params": "String ruleText",
-            "start_line": 223,
-            "end_line": 235
+            "start_line": 243,
+            "end_line": 255
           },
           {
             "name": "initDefaultRuleDatabase",
             "return_type": "void",
             "params": "",
-            "start_line": 237,
-            "end_line": 282
+            "start_line": 257,
+            "end_line": 302
           },
           {
             "name": "getEffectiveManagementMode",
             "return_type": "DtnmaConfig.ManagementMode",
             "params": "",
-            "start_line": 284,
-            "end_line": 286
+            "start_line": 304,
+            "end_line": 306
           },
           {
             "name": "getInterventionTier",
             "return_type": "DtnmaConfig.InterventionTier",
             "params": "",
-            "start_line": 288,
-            "end_line": 291
+            "start_line": 308,
+            "end_line": 311
           },
           {
             "name": "isCriticalOnlyBulkSheddingActive",
             "return_type": "boolean",
             "params": "",
-            "start_line": 293,
-            "end_line": 296
+            "start_line": 313,
+            "end_line": 316
           },
           {
             "name": "getEffectiveBulkSprayQuota",
             "return_type": "int",
             "params": "int routerDefaultQuota",
-            "start_line": 298,
-            "end_line": 301
+            "start_line": 318,
+            "end_line": 321
           },
           {
             "name": "isSafetyLockEnforced",
             "return_type": "boolean",
             "params": "",
-            "start_line": 303,
-            "end_line": 305
+            "start_line": 323,
+            "end_line": 325
           },
           {
             "name": "isAutonomicControlActive",
             "return_type": "boolean",
             "params": "",
-            "start_line": 307,
-            "end_line": 311
+            "start_line": 327,
+            "end_line": 331
           },
           {
             "name": "isAcked",
             "return_type": "boolean",
             "params": "Message m",
-            "start_line": 313,
-            "end_line": 315
+            "start_line": 333,
+            "end_line": 335
           },
           {
             "name": "getEffectiveBeaconRefreshInterval",
             "return_type": "double",
             "params": "",
-            "start_line": 317,
-            "end_line": 322
+            "start_line": 337,
+            "end_line": 342
           },
           {
             "name": "onChangedConnection",
             "return_type": "void",
             "params": "Connection con",
-            "start_line": 328,
-            "end_line": 366
+            "start_line": 348,
+            "end_line": 388
           },
           {
             "name": "getBeaconSnapshot",
             "return_type": "DtnmaContactBeacon",
             "params": "double now",
-            "start_line": 368,
-            "end_line": 379
+            "start_line": 390,
+            "end_line": 401
           },
           {
             "name": "getBeaconNeighborQueueRatio",
             "return_type": "double",
             "params": "DTNHost peer",
-            "start_line": 381,
-            "end_line": 385
+            "start_line": 403,
+            "end_line": 407
           },
           {
             "name": "getBeaconNeighborEnergySoc",
             "return_type": "double",
             "params": "DTNHost peer",
-            "start_line": 387,
-            "end_line": 391
+            "start_line": 409,
+            "end_line": 413
           },
           {
             "name": "refreshStaleBeacons",
             "return_type": "void",
             "params": "double now",
-            "start_line": 393,
-            "end_line": 410
+            "start_line": 415,
+            "end_line": 434
           },
           {
             "name": "exchangeDeliveryAcks",
             "return_type": "void",
             "params": "DtnmaAgent peer",
-            "start_line": 412,
-            "end_line": 431
+            "start_line": 436,
+            "end_line": 457
+          },
+          {
+            "name": "debitControlEnergy",
+            "return_type": "void",
+            "params": "DtnmaAgent senderAgent, long bytes",
+            "start_line": 459,
+            "end_line": 476
+          },
+          {
+            "name": "recordCpuNanos",
+            "return_type": "void",
+            "params": "long nanos",
+            "start_line": 478,
+            "end_line": 492
+          },
+          {
+            "name": "cpuHistBinUpperUs",
+            "return_type": "double",
+            "params": "int bin",
+            "start_line": 494,
+            "end_line": 502
           },
           {
             "name": "onBeforeUpdate",
             "return_type": "void",
             "params": "double now",
-            "start_line": 436,
-            "end_line": 446
+            "start_line": 507,
+            "end_line": 530
           },
           {
             "name": "evaluateAutonomyEngine",
             "return_type": "void",
             "params": "double now",
-            "start_line": 448,
-            "end_line": 513
+            "start_line": 532,
+            "end_line": 597
           },
           {
             "name": "evaluateStaticRulesOnly",
             "return_type": "void",
             "params": "",
-            "start_line": 515,
-            "end_line": 552
+            "start_line": 599,
+            "end_line": 636
           },
           {
             "name": "evaluateMobilityAwareController",
             "return_type": "void",
             "params": "",
-            "start_line": 558,
-            "end_line": 628
+            "start_line": 642,
+            "end_line": 717
           },
           {
             "name": "encodeMaskBits",
             "return_type": "int",
             "params": "boolean[] mask",
-            "start_line": 630,
-            "end_line": 637
+            "start_line": 719,
+            "end_line": 726
           },
           {
             "name": "mapQuotaToProfileIndex",
             "return_type": "int",
             "params": "int quota, int ingressMode, boolean backpressure",
-            "start_line": 639,
-            "end_line": 647
+            "start_line": 728,
+            "end_line": 736
           },
           {
             "name": "applyPolicyProfile",
             "return_type": "void",
             "params": "int profileIndex",
-            "start_line": 649,
-            "end_line": 657
+            "start_line": 738,
+            "end_line": 746
           },
           {
             "name": "updateAuditState",
             "return_type": "void",
             "params": "int proposed, int executed, boolean intervened, String ari, String expl",
-            "start_line": 659,
-            "end_line": 676
+            "start_line": 748,
+            "end_line": 765
           },
           {
             "name": "prepareRoomForNewMessage",
             "return_type": "boolean",
             "params": "Message msg, String copiesPropKey",
-            "start_line": 682,
-            "end_line": 701
+            "start_line": 771,
+            "end_line": 790
           },
           {
             "name": "recordCreationRejected",
             "return_type": "void",
             "params": "boolean isCrit",
-            "start_line": 703,
-            "end_line": 709
+            "start_line": 792,
+            "end_line": 798
           },
           {
             "name": "reclaimCriticalEmergency",
             "return_type": "boolean",
             "params": "String copiesPropKey, int size",
-            "start_line": 711,
-            "end_line": 715
+            "start_line": 800,
+            "end_line": 804
           },
           {
             "name": "markCritOccDirty",
             "return_type": "void",
             "params": "",
-            "start_line": 717,
-            "end_line": 719
+            "start_line": 806,
+            "end_line": 808
           },
           {
             "name": "getCachedCriticalOccupancyRatio",
             "return_type": "double",
             "params": "",
-            "start_line": 721,
-            "end_line": 727
+            "start_line": 810,
+            "end_line": 816
           },
           {
             "name": "onAfterCreateNewMessage",
             "return_type": "void",
             "params": "Message msg, int initialCopies",
-            "start_line": 729,
-            "end_line": 734
+            "start_line": 818,
+            "end_line": 823
           },
           {
             "name": "onDeleteMessage",
             "return_type": "void",
             "params": "Message m, boolean drop",
-            "start_line": 736,
-            "end_line": 740
+            "start_line": 825,
+            "end_line": 829
           },
           {
             "name": "evaluateCheckReceiving",
             "return_type": "Integer",
             "params": "Message m, DTNHost from, String copiesPropKey",
-            "start_line": 745,
-            "end_line": 783
+            "start_line": 834,
+            "end_line": 872
           },
           {
             "name": "selectNextMessageToRemove",
             "return_type": "Message",
             "params": "boolean excludeMsgBeingSent, Comparator<Message> bulkTieBreaker",
-            "start_line": 789,
-            "end_line": 818
+            "start_line": 878,
+            "end_line": 907
           },
           {
             "name": "onMessageTransferred",
             "return_type": "void",
             "params": "Message m, DTNHost from, String copiesPropKey",
-            "start_line": 820,
-            "end_line": 836
+            "start_line": 909,
+            "end_line": 925
           },
           {
             "name": "onTransferDone",
             "return_type": "void",
             "params": "Connection con, Message m, String copiesPropKey, int actualSentCopies",
-            "start_line": 838,
-            "end_line": 846
+            "start_line": 927,
+            "end_line": 935
           },
           {
             "name": "allowNonDirectBulkForward",
             "return_type": "boolean",
             "params": "Message m, DTNHost peer, double myPred, double peerPred",
-            "start_line": 852,
-            "end_line": 862
+            "start_line": 941,
+            "end_line": 951
           },
           {
             "name": "isPeerSelectableForBulk",
             "return_type": "boolean",
             "params": "double myQ, double peerQ, double peerSoc, boolean peerIsManaged",
-            "start_line": 910,
-            "end_line": 931
+            "start_line": 1000,
+            "end_line": 1022
           },
           {
             "name": "applyDownlinkControlBundle",
             "return_type": "void",
             "params": "Message m",
-            "start_line": 937,
-            "end_line": 1037
+            "start_line": 1028,
+            "end_line": 1128
           },
           {
             "name": "removeDownlinkOverlayRules",
             "return_type": "void",
             "params": "",
-            "start_line": 1056,
-            "end_line": 1059
+            "start_line": 1147,
+            "end_line": 1150
           },
           {
             "name": "setDynamicSprayQuota",
             "return_type": "void",
             "params": "int quota",
-            "start_line": 1065,
-            "end_line": 1134
+            "start_line": 1156,
+            "end_line": 1229
           },
           {
             "name": "setIngressMode",
             "return_type": "void",
             "params": "int mode",
-            "start_line": 1066,
-            "end_line": 1134
+            "start_line": 1157,
+            "end_line": 1229
           },
           {
             "name": "setRoutineTelemetryInterval",
             "return_type": "void",
             "params": "double intervalSec",
-            "start_line": 1067,
-            "end_line": 1134
+            "start_line": 1158,
+            "end_line": 1229
           },
           {
             "name": "setBackpressureEnabled",
             "return_type": "void",
             "params": "boolean enabled",
-            "start_line": 1068,
-            "end_line": 1134
+            "start_line": 1159,
+            "end_line": 1229
           },
           {
             "name": "getLastActionIndex",
             "return_type": "int",
             "params": "",
-            "start_line": 1070,
-            "end_line": 1134
+            "start_line": 1161,
+            "end_line": 1229
           },
           {
             "name": "getActionDescription",
             "return_type": "String",
             "params": "int action",
-            "start_line": 1072,
-            "end_line": 1079
+            "start_line": 1163,
+            "end_line": 1170
           },
           {
             "name": "getActiveRuleAri",
             "return_type": "String",
             "params": "",
-            "start_line": 1081,
-            "end_line": 1134
+            "start_line": 1172,
+            "end_line": 1229
           },
           {
             "name": "getLastExplanation",
             "return_type": "String",
             "params": "",
-            "start_line": 1082,
-            "end_line": 1134
+            "start_line": 1173,
+            "end_line": 1229
           },
           {
             "name": "getEddSampler",
             "return_type": "EddTelemetrySampler",
             "params": "",
-            "start_line": 1083,
-            "end_line": 1134
+            "start_line": 1174,
+            "end_line": 1229
           },
           {
             "name": "isAckFeedbackEnabled",
             "return_type": "boolean",
             "params": "",
-            "start_line": 1084,
-            "end_line": 1134
+            "start_line": 1175,
+            "end_line": 1229
           },
           {
             "name": "getLastProposedProfile",
             "return_type": "int",
             "params": "",
-            "start_line": 1085,
-            "end_line": 1134
+            "start_line": 1176,
+            "end_line": 1229
           },
           {
             "name": "getLastExecutedProfile",
             "return_type": "int",
             "params": "",
-            "start_line": 1086,
-            "end_line": 1134
+            "start_line": 1177,
+            "end_line": 1229
           },
           {
             "name": "isLastShieldIntervened",
             "return_type": "boolean",
             "params": "",
-            "start_line": 1087,
-            "end_line": 1134
+            "start_line": 1178,
+            "end_line": 1229
           },
           {
             "name": "getShieldTriggerAri",
             "return_type": "String",
             "params": "",
-            "start_line": 1088,
-            "end_line": 1134
+            "start_line": 1179,
+            "end_line": 1229
           },
           {
             "name": "getSafetyShield",
             "return_type": "DtnmaSafetyShield",
             "params": "",
-            "start_line": 1089,
-            "end_line": 1134
+            "start_line": 1180,
+            "end_line": 1229
+          },
+          {
+            "name": "getBeaconExchanges",
+            "return_type": "long",
+            "params": "",
+            "start_line": 1181,
+            "end_line": 1229
           },
           {
             "name": "getBeaconOverheadBytes",
             "return_type": "long",
             "params": "",
-            "start_line": 1090,
-            "end_line": 1134
+            "start_line": 1182,
+            "end_line": 1229
           },
           {
             "name": "getAckExchanges",
             "return_type": "long",
             "params": "",
-            "start_line": 1091,
-            "end_line": 1134
+            "start_line": 1183,
+            "end_line": 1229
           },
           {
             "name": "getAckOverheadBytes",
             "return_type": "long",
             "params": "",
-            "start_line": 1092,
-            "end_line": 1134
+            "start_line": 1184,
+            "end_line": 1229
+          },
+          {
+            "name": "getProfileSwitches",
+            "return_type": "long",
+            "params": "",
+            "start_line": 1185,
+            "end_line": 1229
+          },
+          {
+            "name": "getActiveManagedSeconds",
+            "return_type": "double",
+            "params": "",
+            "start_line": 1186,
+            "end_line": 1229
+          },
+          {
+            "name": "getCpuHistBins",
+            "return_type": "long[]",
+            "params": "",
+            "start_line": 1187,
+            "end_line": 1229
           },
           {
             "name": "getMaxBufferOccupancy",
             "return_type": "double",
             "params": "",
-            "start_line": 1093,
-            "end_line": 1134
+            "start_line": 1188,
+            "end_line": 1229
           },
           {
             "name": "updateMaxBufferOccupancy",
             "return_type": "void",
             "params": "double occ",
-            "start_line": 1094,
-            "end_line": 1134
+            "start_line": 1189,
+            "end_line": 1229
           },
           {
             "name": "getCriticalCreationRejected",
             "return_type": "long",
             "params": "",
-            "start_line": 1095,
-            "end_line": 1134
+            "start_line": 1190,
+            "end_line": 1229
           },
           {
             "name": "getBulkCreationRejected",
             "return_type": "long",
             "params": "",
-            "start_line": 1096,
-            "end_line": 1134
+            "start_line": 1191,
+            "end_line": 1229
           },
           {
             "name": "getLocalCreationRejected",
             "return_type": "long",
             "params": "",
-            "start_line": 1097,
-            "end_line": 1134
+            "start_line": 1192,
+            "end_line": 1229
           },
           {
             "name": "getProfileExecCounts",
             "return_type": "long[]",
             "params": "",
-            "start_line": 1098,
-            "end_line": 1134
+            "start_line": 1193,
+            "end_line": 1229
           },
           {
             "name": "getCurrentSprayQuota",
             "return_type": "int",
             "params": "",
-            "start_line": 1099,
-            "end_line": 1134
+            "start_line": 1194,
+            "end_line": 1229
           },
           {
             "name": "getCurrentIngressMode",
             "return_type": "int",
             "params": "",
-            "start_line": 1100,
-            "end_line": 1134
+            "start_line": 1195,
+            "end_line": 1229
           },
           {
             "name": "isBackpressureEnabled",
             "return_type": "boolean",
             "params": "",
-            "start_line": 1101,
-            "end_line": 1134
+            "start_line": 1196,
+            "end_line": 1229
           },
           {
             "name": "getCurrentBackpressureDelta",
             "return_type": "double",
             "params": "",
-            "start_line": 1102,
-            "end_line": 1134
+            "start_line": 1197,
+            "end_line": 1229
           },
           {
             "name": "getCurrentFocusMinPred",
             "return_type": "double",
             "params": "",
-            "start_line": 1103,
-            "end_line": 1134
+            "start_line": 1198,
+            "end_line": 1229
           },
           {
             "name": "getCurrentFocusMargin",
             "return_type": "double",
             "params": "",
-            "start_line": 1104,
-            "end_line": 1134
+            "start_line": 1199,
+            "end_line": 1229
           },
           {
             "name": "getRuleDatabase",
             "return_type": "List<StateBasedRule>",
             "params": "",
-            "start_line": 1105,
-            "end_line": 1134
+            "start_line": 1200,
+            "end_line": 1229
           },
           {
             "name": "getLastFallbackProfile",
             "return_type": "int",
             "params": "",
-            "start_line": 1106,
-            "end_line": 1134
+            "start_line": 1201,
+            "end_line": 1229
           },
           {
             "name": "getLastSafeMaskBits",
             "return_type": "int",
             "params": "",
-            "start_line": 1107,
-            "end_line": 1134
+            "start_line": 1202,
+            "end_line": 1229
           },
           {
             "name": "getAppliedControlVersion",
             "return_type": "int",
             "params": "",
-            "start_line": 1108,
-            "end_line": 1134
+            "start_line": 1203,
+            "end_line": 1229
           },
           {
             "name": "getLastControlAdoptTime",
             "return_type": "double",
             "params": "",
-            "start_line": 1109,
-            "end_line": 1134
+            "start_line": 1204,
+            "end_line": 1229
           },
           {
             "name": "getLastControlAri",
             "return_type": "String",
             "params": "",
-            "start_line": 1110,
-            "end_line": 1134
+            "start_line": 1205,
+            "end_line": 1229
           },
           {
             "name": "getDecisionCpuNanosTotal",
             "return_type": "long",
             "params": "",
-            "start_line": 1111,
-            "end_line": 1134
+            "start_line": 1206,
+            "end_line": 1229
           },
           {
             "name": "getDecisionCpuCount",
             "return_type": "long",
             "params": "",
-            "start_line": 1112,
-            "end_line": 1134
+            "start_line": 1207,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionTime",
             "return_type": "double",
             "params": "",
-            "start_line": 1113,
-            "end_line": 1134
+            "start_line": 1208,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionQ",
             "return_type": "double",
             "params": "",
-            "start_line": 1114,
-            "end_line": 1134
+            "start_line": 1209,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionCritQ",
             "return_type": "double",
             "params": "",
-            "start_line": 1115,
-            "end_line": 1134
+            "start_line": 1210,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionDq",
             "return_type": "double",
             "params": "",
-            "start_line": 1116,
-            "end_line": 1134
+            "start_line": 1211,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionDensity",
             "return_type": "double",
             "params": "",
-            "start_line": 1117,
-            "end_line": 1134
+            "start_line": 1212,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionSpeed",
             "return_type": "double",
             "params": "",
-            "start_line": 1118,
-            "end_line": 1134
+            "start_line": 1213,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionSoc",
             "return_type": "double",
             "params": "",
-            "start_line": 1119,
-            "end_line": 1134
+            "start_line": 1214,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionActiveConn",
             "return_type": "int",
             "params": "",
-            "start_line": 1120,
-            "end_line": 1134
+            "start_line": 1215,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionCtrlVer",
             "return_type": "int",
             "params": "",
-            "start_line": 1121,
-            "end_line": 1134
+            "start_line": 1216,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionShieldEnergyMin",
             "return_type": "double",
             "params": "",
-            "start_line": 1122,
-            "end_line": 1134
+            "start_line": 1217,
+            "end_line": 1229
           },
           {
             "name": "getLastDecisionShieldWarnCritQ",
             "return_type": "double",
             "params": "",
-            "start_line": 1123,
-            "end_line": 1134
+            "start_line": 1218,
+            "end_line": 1229
           },
           {
             "name": "getConfig",
             "return_type": "DtnmaConfig",
             "params": "",
-            "start_line": 1124,
-            "end_line": 1134
+            "start_line": 1219,
+            "end_line": 1229
           },
           {
             "name": "estimateAgentStateBytes",
             "return_type": "long",
             "params": "",
-            "start_line": 1127,
-            "end_line": 1133
+            "start_line": 1222,
+            "end_line": 1228
           }
         ]
       }
@@ -2775,9 +4177,9 @@
     {
       "path": "src/routing/DtnmaConfig.java",
       "ext": ".java",
-      "size_bytes": 16386,
-      "total_lines": 334,
-      "noncomment_loc": 275,
+      "size_bytes": 17736,
+      "total_lines": 353,
+      "noncomment_loc": 291,
       "meta": {
         "imports": [
           "java.io.BufferedReader",
@@ -2795,7 +4197,7 @@
             "extends": "",
             "implements": "",
             "start_line": 22,
-            "end_line": 334
+            "end_line": 353
           },
           {
             "kind": "enum",
@@ -2819,85 +4221,85 @@
             "name": "DtnmaConfig",
             "return_type": "<ctor>",
             "params": "",
-            "start_line": 73,
-            "end_line": 334
+            "start_line": 79,
+            "end_line": 353
           },
           {
             "name": "DtnmaConfig",
             "return_type": "<ctor>",
             "params": "DtnmaConfig o",
-            "start_line": 75,
-            "end_line": 106
+            "start_line": 81,
+            "end_line": 117
           },
           {
             "name": "load",
             "return_type": "DtnmaConfig",
             "params": "Settings groupSettings, Settings dtnmaSettings",
-            "start_line": 111,
-            "end_line": 137
+            "start_line": 122,
+            "end_line": 148
           },
           {
             "name": "applyStringMap",
             "return_type": "void",
             "params": "Map<String, String> params",
-            "start_line": 182,
-            "end_line": 219
+            "start_line": 193,
+            "end_line": 234
           },
           {
             "name": "applySettings",
             "return_type": "void",
             "params": "Settings s",
-            "start_line": 221,
-            "end_line": 256
+            "start_line": 236,
+            "end_line": 275
           },
           {
             "name": "clampSafeBounds",
             "return_type": "void",
             "params": "",
-            "start_line": 258,
-            "end_line": 285
+            "start_line": 277,
+            "end_line": 304
           },
           {
             "name": "getEffectiveManagementMode",
             "return_type": "ManagementMode",
             "params": "",
-            "start_line": 287,
-            "end_line": 289
+            "start_line": 306,
+            "end_line": 308
           },
           {
             "name": "parseManagementMode",
             "return_type": "ManagementMode",
             "params": "String val, ManagementMode def",
-            "start_line": 291,
-            "end_line": 300
+            "start_line": 310,
+            "end_line": 319
           },
           {
             "name": "parseInterventionTier",
             "return_type": "InterventionTier",
             "params": "String val, InterventionTier def",
-            "start_line": 302,
-            "end_line": 313
+            "start_line": 321,
+            "end_line": 332
           },
           {
             "name": "parseDouble",
             "return_type": "double",
             "params": "Map<String, String> m, String k, double def",
-            "start_line": 315,
-            "end_line": 319
+            "start_line": 334,
+            "end_line": 338
           },
           {
             "name": "parseInt",
             "return_type": "int",
             "params": "Map<String, String> m, String k, int def",
-            "start_line": 321,
-            "end_line": 325
+            "start_line": 340,
+            "end_line": 344
           },
           {
             "name": "parseBool",
             "return_type": "boolean",
             "params": "Map<String, String> m, String k, boolean def",
-            "start_line": 327,
-            "end_line": 333
+            "start_line": 346,
+            "end_line": 352
           }
         ]
       }
@@ -4069,9 +5471,9 @@
     {
       "path": "src/routing/DtnmaSafetyShield.java",
       "ext": ".java",
-      "size_bytes": 11219,
-      "total_lines": 256,
-      "noncomment_loc": 203,
+      "size_bytes": 11691,
+      "total_lines": 264,
+      "noncomment_loc": 211,
       "meta": {
         "imports": [
           "java.util.Arrays",
@@ -4084,7 +5486,7 @@
             "extends": "",
             "implements": "",
             "start_line": 13,
-            "end_line": 256
+            "end_line": 264
           },
           {
             "kind": "class",
@@ -4170,57 +5572,57 @@
             "name": "isConstrained",
             "return_type": "boolean",
             "params": "boolean[] mask",
-            "start_line": 169,
-            "end_line": 175
+            "start_line": 173,
+            "end_line": 179
           },
           {
             "name": "enforce",
             "return_type": "ShieldDecision",
             "params": "int proposedAction, int preferredSafeAction, EddTelemetrySampler sampler, List<StateBasedRule> rules",
-            "start_line": 177,
-            "end_line": 256
+            "start_line": 181,
+            "end_line": 264
           },
           {
             "name": "selectMonotonicSafeFallback",
             "return_type": "int",
             "params": "int proposed, boolean[] safeMask",
-            "start_line": 211,
-            "end_line": 216
+            "start_line": 215,
+            "end_line": 220
           },
           {
             "name": "restrictToMaxIndex",
             "return_type": "void",
             "params": "boolean[] mask, int maxAllowedIdx",
-            "start_line": 218,
-            "end_line": 222
+            "start_line": 222,
+            "end_line": 226
           },
           {
             "name": "extractPrimaryAri",
             "return_type": "String",
             "params": "EddTelemetrySampler sampler, List<StateBasedRule> rules",
-            "start_line": 224,
-            "end_line": 248
+            "start_line": 228,
+            "end_line": 256
           },
           {
             "name": "getTotalDecisions",
             "return_type": "long",
             "params": "",
-            "start_line": 250,
-            "end_line": 256
+            "start_line": 258,
+            "end_line": 264
           },
           {
             "name": "getTotalInterventions",
             "return_type": "long",
             "params": "",
-            "start_line": 251,
-            "end_line": 256
+            "start_line": 259,
+            "end_line": 264
           },
           {
             "name": "getInterventionRate",
             "return_type": "double",
             "params": "",
-            "start_line": 253,
-            "end_line": 255
+            "start_line": 261,
+            "end_line": 263
           }
         ]
       }
@@ -4228,9 +5630,9 @@
     {
       "path": "src/routing/EddTelemetrySampler.java",
       "ext": ".java",
-      "size_bytes": 18572,
-      "total_lines": 463,
-      "noncomment_loc": 358,
+      "size_bytes": 18989,
+      "total_lines": 471,
+      "noncomment_loc": 365,
       "meta": {
         "imports": [
           "java.util.ArrayList",
@@ -4254,7 +5656,7 @@
             "extends": "",
             "implements": "",
             "start_line": 27,
-            "end_line": 463
+            "end_line": 471
           }
         ],
         "methods": [
@@ -4262,169 +5664,505 @@
             "name": "EddTelemetrySampler",
             "return_type": "<ctor>",
             "params": "DTNHost host, DtnmaManagedRouter router",
-            "start_line": 91,
-            "end_line": 105
+            "start_line": 92,
+            "end_line": 94
+          },
+          {
+            "name": "EddTelemetrySampler",
+            "return_type": "<ctor>",
+            "params": "DTNHost host, DtnmaManagedRouter router, boolean trackDeliveryPreds",
+            "start_line": 96,
+            "end_line": 111
           },
           {
             "name": "updateHost",
             "return_type": "void",
             "params": "DTNHost host",
-            "start_line": 107,
-            "end_line": 112
+            "start_line": 113,
+            "end_line": 118
           },
           {
             "name": "recordContact",
             "return_type": "void",
             "params": "DTNHost peer",
-            "start_line": 117,
-            "end_line": 140
+            "start_line": 123,
+            "end_line": 148
           },
           {
             "name": "recordContactEnd",
             "return_type": "void",
             "params": "DTNHost peer",
-            "start_line": 145,
-            "end_line": 159
+            "start_line": 153,
+            "end_line": 167
           },
           {
             "name": "updateDeliveryPredFor",
             "return_type": "void",
             "params": "DTNHost peer",
-            "start_line": 165,
-            "end_line": 170
+            "start_line": 173,
+            "end_line": 178
           },
           {
             "name": "updateTransitivePreds",
             "return_type": "void",
             "params": "DTNHost peer",
-            "start_line": 176,
-            "end_line": 198
+            "start_line": 184,
+            "end_line": 206
           },
           {
             "name": "ageDeliveryPreds",
             "return_type": "void",
             "params": "",
-            "start_line": 204,
-            "end_line": 214
+            "start_line": 212,
+            "end_line": 222
           },
           {
             "name": "getPredFor",
             "return_type": "double",
             "params": "DTNHost target",
-            "start_line": 219,
-            "end_line": 224
+            "start_line": 227,
+            "end_line": 232
           },
           {
             "name": "sampleNow",
             "return_type": "void",
             "params": "",
-            "start_line": 234,
-            "end_line": 285
+            "start_line": 242,
+            "end_line": 293
           },
           {
             "name": "getMobilityClass",
             "return_type": "int",
             "params": "",
-            "start_line": 293,
-            "end_line": 304
+            "start_line": 301,
+            "end_line": 312
           },
           {
             "name": "getEddValue",
             "return_type": "double",
             "params": "String eddName",
-            "start_line": 309,
-            "end_line": 350
+            "start_line": 317,
+            "end_line": 358
           },
           {
             "name": "getEddValue",
             "return_type": "double",
             "params": "String eddName, DTNHost target",
-            "start_line": 352,
-            "end_line": 357
+            "start_line": 360,
+            "end_line": 365
           },
           {
             "name": "getNodeDensity",
             "return_type": "double",
             "params": "",
-            "start_line": 359,
-            "end_line": 370
+            "start_line": 367,
+            "end_line": 378
           },
           {
             "name": "getMinNeighborQueueRatio",
             "return_type": "double",
             "params": "",
-            "start_line": 376,
-            "end_line": 392
-          },
-          {
-            "name": "getNodeSpeed",
-            "return_type": "double",
-            "params": "",
-            "start_line": 394,
-            "end_line": 396
-          },
-          {
-            "name": "getQueueDrift",
-            "return_type": "double",
-            "params": "",
-            "start_line": 398,
+            "start_line": 384,
             "end_line": 400
           },
           {
-            "name": "getEncounterRatePerMin",
+            "name": "getNodeSpeed",
             "return_type": "double",
             "params": "",
             "start_line": 402,
             "end_line": 404
           },
           {
-            "name": "getContactDurationMeanSec",
+            "name": "getQueueDrift",
             "return_type": "double",
             "params": "",
             "start_line": 406,
             "end_line": 408
           },
           {
-            "name": "getEffectiveInterContactTimeSec",
+            "name": "getEncounterRatePerMin",
             "return_type": "double",
             "params": "",
             "start_line": 410,
+            "end_line": 412
+          },
+          {
+            "name": "getContactDurationMeanSec",
+            "return_type": "double",
+            "params": "",
+            "start_line": 414,
             "end_line": 416
+          },
+          {
+            "name": "getEffectiveInterContactTimeSec",
+            "return_type": "double",
+            "params": "",
+            "start_line": 418,
+            "end_line": 424
           },
           {
             "name": "getEnergyDrainRate",
             "return_type": "double",
             "params": "",
-            "start_line": 418,
-            "end_line": 420
+            "start_line": 426,
+            "end_line": 428
           },
           {
             "name": "resolveScenarioEndTime",
             "return_type": "double",
             "params": "",
-            "start_line": 422,
-            "end_line": 434
+            "start_line": 430,
+            "end_line": 442
           },
           {
             "name": "getEnergyTtdRatio",
             "return_type": "double",
             "params": "double configuredHorizonSec",
-            "start_line": 436,
-            "end_line": 450
+            "start_line": 444,
+            "end_line": 458
           },
           {
             "name": "estimateStateBytes",
             "return_type": "long",
             "params": "",
-            "start_line": 452,
-            "end_line": 458
+            "start_line": 460,
+            "end_line": 466
           },
           {
             "name": "clamp",
             "return_type": "double",
             "params": "double val, double min, double max",
-            "start_line": 460,
-            "end_line": 462
+            "start_line": 468,
+            "end_line": 470
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/KalmanCongestionHelper.java",
+      "ext": ".java",
+      "size_bytes": 7673,
+      "total_lines": 224,
+      "noncomment_loc": 179,
+      "meta": {
+        "imports": [
+          "java.util.ArrayDeque",
+          "java.util.Collection",
+          "java.util.Comparator",
+          "java.util.Deque",
+          "java.util.HashMap",
+          "java.util.List",
+          "java.util.Map",
+          "core.Connection",
+          "core.DTNHost",
+          "core.Message",
+          "util.Tuple"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "KalmanCongestionHelper",
+            "extends": "",
+            "implements": "",
+            "start_line": 23,
+            "end_line": 224
+          }
+        ],
+        "methods": [
+          {
+            "name": "KalmanCongestionHelper",
+            "return_type": "<ctor>",
+            "params": "",
+            "start_line": 38,
+            "end_line": 39
+          },
+          {
+            "name": "KalmanCongestionHelper",
+            "return_type": "<ctor>",
+            "params": "KalmanCongestionHelper proto",
+            "start_line": 41,
+            "end_line": 46
+          },
+          {
+            "name": "onDrop",
+            "return_type": "void",
+            "params": "double now",
+            "start_line": 48,
+            "end_line": 51
+          },
+          {
+            "name": "pruneOldDrops",
+            "return_type": "void",
+            "params": "double now",
+            "start_line": 53,
+            "end_line": 58
+          },
+          {
+            "name": "updateEstimate",
+            "return_type": "void",
+            "params": "double now, ActiveRouter router",
+            "start_line": 64,
+            "end_line": 84
+          },
+          {
+            "name": "getCongestionEstimate",
+            "return_type": "double",
+            "params": "",
+            "start_line": 86,
+            "end_line": 88
+          },
+          {
+            "name": "onConnectionChanged",
+            "return_type": "void",
+            "params": "Connection con, DTNHost selfHost",
+            "start_line": 90,
+            "end_line": 104
+          },
+          {
+            "name": "getMaxRelaysPerContact",
+            "return_type": "int",
+            "params": "",
+            "start_line": 106,
+            "end_line": 111
+          },
+          {
+            "name": "canRelayOnContact",
+            "return_type": "boolean",
+            "params": "DTNHost peer",
+            "start_line": 113,
+            "end_line": 124
+          },
+          {
+            "name": "recordRelayCompleted",
+            "return_type": "void",
+            "params": "DTNHost peer",
+            "start_line": 126,
+            "end_line": 133
+          },
+          {
+            "name": "computeMessageUtility",
+            "return_type": "double",
+            "params": "Message m, int nominalTtlMin",
+            "start_line": 139,
+            "end_line": 151
+          },
+          {
+            "name": "extractMessage",
+            "return_type": "Message",
+            "params": "Object o",
+            "start_line": 153,
+            "end_line": 164
+          },
+          {
+            "name": "sortDescendingUtility",
+            "return_type": "List",
+            "params": "List list, final int nominalTtlMin",
+            "start_line": 171,
+            "end_line": 193
+          },
+          {
+            "name": "selectLowestUtilityForDrop",
+            "return_type": "Message",
+            "params": "ActiveRouter router, boolean excludeMsgBeingSent, int nominalTtlMin",
+            "start_line": 199,
+            "end_line": 224
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/KFCongProphetV2Router.java",
+      "ext": ".java",
+      "size_bytes": 4690,
+      "total_lines": 130,
+      "noncomment_loc": 106,
+      "meta": {
+        "imports": [
+          "java.util.ArrayList",
+          "java.util.Collection",
+          "java.util.Collections",
+          "java.util.Comparator",
+          "java.util.List",
+          "core.Connection",
+          "core.DTNHost",
+          "core.Message",
+          "core.Settings",
+          "core.SimClock",
+          "util.Tuple"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "KFCongProphetV2Router",
+            "extends": "ProphetV2Router",
+            "implements": "",
+            "start_line": 23,
+            "end_line": 130
+          }
+        ],
+        "methods": [
+          {
+            "name": "KFCongProphetV2Router",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 27,
+            "end_line": 30
+          },
+          {
+            "name": "KFCongProphetV2Router",
+            "return_type": "<ctor>",
+            "params": "KFCongProphetV2Router r",
+            "start_line": 32,
+            "end_line": 35
+          },
+          {
+            "name": "changedConnection",
+            "return_type": "void",
+            "params": "Connection con",
+            "start_line": 38,
+            "end_line": 41
+          },
+          {
+            "name": "deleteMessage",
+            "return_type": "void",
+            "params": "String id, boolean drop",
+            "start_line": 44,
+            "end_line": 49
+          },
+          {
+            "name": "update",
+            "return_type": "void",
+            "params": "",
+            "start_line": 52,
+            "end_line": 55
+          },
+          {
+            "name": "getNextMessageToRemove",
+            "return_type": "Message",
+            "params": "boolean excludeMsgBeingSent",
+            "start_line": 58,
+            "end_line": 60
+          },
+          {
+            "name": "sortByQueueMode",
+            "return_type": "List",
+            "params": "List list",
+            "start_line": 64,
+            "end_line": 66
+          },
+          {
+            "name": "transferDone",
+            "return_type": "void",
+            "params": "Connection con",
+            "start_line": 117,
+            "end_line": 124
+          },
+          {
+            "name": "replicate",
+            "return_type": "MessageRouter",
+            "params": "",
+            "start_line": 127,
+            "end_line": 129
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/KFCongSnWRouter.java",
+      "ext": ".java",
+      "size_bytes": 3361,
+      "total_lines": 106,
+      "noncomment_loc": 86,
+      "meta": {
+        "imports": [
+          "java.util.ArrayList",
+          "java.util.List",
+          "core.Connection",
+          "core.DTNHost",
+          "core.Message",
+          "core.Settings",
+          "core.SimClock"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "KFCongSnWRouter",
+            "extends": "SprayAndWaitRouter",
+            "implements": "",
+            "start_line": 18,
+            "end_line": 106
+          }
+        ],
+        "methods": [
+          {
+            "name": "KFCongSnWRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 22,
+            "end_line": 25
+          },
+          {
+            "name": "KFCongSnWRouter",
+            "return_type": "<ctor>",
+            "params": "KFCongSnWRouter r",
+            "start_line": 27,
+            "end_line": 30
+          },
+          {
+            "name": "changedConnection",
+            "return_type": "void",
+            "params": "Connection con",
+            "start_line": 33,
+            "end_line": 36
+          },
+          {
+            "name": "deleteMessage",
+            "return_type": "void",
+            "params": "String id, boolean drop",
+            "start_line": 39,
+            "end_line": 44
+          },
+          {
+            "name": "update",
+            "return_type": "void",
+            "params": "",
+            "start_line": 47,
+            "end_line": 50
+          },
+          {
+            "name": "getNextMessageToRemove",
+            "return_type": "Message",
+            "params": "boolean excludeMsgBeingSent",
+            "start_line": 53,
+            "end_line": 55
+          },
+          {
+            "name": "sortByQueueMode",
+            "return_type": "List",
+            "params": "List list",
+            "start_line": 59,
+            "end_line": 61
+          },
+          {
+            "name": "tryMessagesToConnections",
+            "return_type": "Connection",
+            "params": "List<Message> messages, List<Connection> connections",
+            "start_line": 64,
+            "end_line": 106
+          },
+          {
+            "name": "transferDone",
+            "return_type": "void",
+            "params": "Connection con",
+            "start_line": 93,
+            "end_line": 100
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 103,
+            "end_line": 105
           }
         ]
       }
@@ -4569,6 +6307,51 @@
             "params": "",
             "start_line": 232,
             "end_line": 234
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedEpidemicStaticRouter.java",
+      "ext": ".java",
+      "size_bytes": 943,
+      "total_lines": 30,
+      "noncomment_loc": 19,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedEpidemicStaticRouter",
+            "extends": "ManagedEpidemicRouter",
+            "implements": "",
+            "start_line": 11,
+            "end_line": 30
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedEpidemicStaticRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 13,
+            "end_line": 20
+          },
+          {
+            "name": "ManagedEpidemicStaticRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedEpidemicStaticRouter r",
+            "start_line": 22,
+            "end_line": 24
+          },
+          {
+            "name": "replicate",
+            "return_type": "EpidemicRouter",
+            "params": "",
+            "start_line": 27,
+            "end_line": 29
           }
         ]
       }
@@ -4728,6 +6511,51 @@
       }
     },
     {
+      "path": "src/routing/ManagedMaxPropStaticRouter.java",
+      "ext": ".java",
+      "size_bytes": 934,
+      "total_lines": 30,
+      "noncomment_loc": 19,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedMaxPropStaticRouter",
+            "extends": "ManagedMaxPropRouter",
+            "implements": "",
+            "start_line": 11,
+            "end_line": 30
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedMaxPropStaticRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 13,
+            "end_line": 20
+          },
+          {
+            "name": "ManagedMaxPropStaticRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedMaxPropStaticRouter r",
+            "start_line": 22,
+            "end_line": 24
+          },
+          {
+            "name": "replicate",
+            "return_type": "MessageRouter",
+            "params": "",
+            "start_line": 27,
+            "end_line": 29
+          }
+        ]
+      }
+    },
+    {
       "path": "src/routing/ManagedProphetV2Router.java",
       "ext": ".java",
       "size_bytes": 11710,
@@ -4867,9 +6695,459 @@
       }
     },
     {
+      "path": "src/routing/ManagedProphetV2StaticRouter.java",
+      "ext": ".java",
+      "size_bytes": 950,
+      "total_lines": 30,
+      "noncomment_loc": 19,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedProphetV2StaticRouter",
+            "extends": "ManagedProphetV2Router",
+            "implements": "",
+            "start_line": 11,
+            "end_line": 30
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedProphetV2StaticRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 13,
+            "end_line": 20
+          },
+          {
+            "name": "ManagedProphetV2StaticRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedProphetV2StaticRouter r",
+            "start_line": 22,
+            "end_line": 24
+          },
+          {
+            "name": "replicate",
+            "return_type": "MessageRouter",
+            "params": "",
+            "start_line": 27,
+            "end_line": 29
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWBufferOnlyRouter.java",
+      "ext": ".java",
+      "size_bytes": 754,
+      "total_lines": 27,
+      "noncomment_loc": 17,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWBufferOnlyRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 10,
+            "end_line": 27
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWBufferOnlyRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 12,
+            "end_line": 17
+          },
+          {
+            "name": "ManagedSnWBufferOnlyRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWBufferOnlyRouter r",
+            "start_line": 19,
+            "end_line": 21
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 24,
+            "end_line": 26
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWEnergyOnlyRouter.java",
+      "ext": ".java",
+      "size_bytes": 768,
+      "total_lines": 27,
+      "noncomment_loc": 17,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWEnergyOnlyRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 10,
+            "end_line": 27
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWEnergyOnlyRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 12,
+            "end_line": 17
+          },
+          {
+            "name": "ManagedSnWEnergyOnlyRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWEnergyOnlyRouter r",
+            "start_line": 19,
+            "end_line": 21
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 24,
+            "end_line": 26
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWNoDenseClusterCapRouter.java",
+      "ext": ".java",
+      "size_bytes": 964,
+      "total_lines": 29,
+      "noncomment_loc": 18,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWNoDenseClusterCapRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 11,
+            "end_line": 29
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWNoDenseClusterCapRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 13,
+            "end_line": 19
+          },
+          {
+            "name": "ManagedSnWNoDenseClusterCapRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWNoDenseClusterCapRouter r",
+            "start_line": 21,
+            "end_line": 23
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 26,
+            "end_line": 28
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWNoEnergyFloorRouter.java",
+      "ext": ".java",
+      "size_bytes": 957,
+      "total_lines": 29,
+      "noncomment_loc": 18,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWNoEnergyFloorRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 11,
+            "end_line": 29
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWNoEnergyFloorRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 13,
+            "end_line": 19
+          },
+          {
+            "name": "ManagedSnWNoEnergyFloorRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWNoEnergyFloorRouter r",
+            "start_line": 21,
+            "end_line": 23
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 26,
+            "end_line": 28
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWNoPeerBackpressureRouter.java",
+      "ext": ".java",
+      "size_bytes": 949,
+      "total_lines": 29,
+      "noncomment_loc": 18,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWNoPeerBackpressureRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 11,
+            "end_line": 29
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWNoPeerBackpressureRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 13,
+            "end_line": 19
+          },
+          {
+            "name": "ManagedSnWNoPeerBackpressureRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWNoPeerBackpressureRouter r",
+            "start_line": 21,
+            "end_line": 23
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 26,
+            "end_line": 28
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWNoShortContactCapRouter.java",
+      "ext": ".java",
+      "size_bytes": 963,
+      "total_lines": 29,
+      "noncomment_loc": 18,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWNoShortContactCapRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 11,
+            "end_line": 29
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWNoShortContactCapRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 13,
+            "end_line": 19
+          },
+          {
+            "name": "ManagedSnWNoShortContactCapRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWNoShortContactCapRouter r",
+            "start_line": 21,
+            "end_line": 23
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 26,
+            "end_line": 28
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWReplicaOnlyRouter.java",
+      "ext": ".java",
+      "size_bytes": 778,
+      "total_lines": 27,
+      "noncomment_loc": 17,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWReplicaOnlyRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 10,
+            "end_line": 27
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWReplicaOnlyRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 12,
+            "end_line": 17
+          },
+          {
+            "name": "ManagedSnWReplicaOnlyRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWReplicaOnlyRouter r",
+            "start_line": 19,
+            "end_line": 21
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 24,
+            "end_line": 26
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWSrlRouter.java",
+      "ext": ".java",
+      "size_bytes": 630,
+      "total_lines": 25,
+      "noncomment_loc": 15,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWSrlRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 10,
+            "end_line": 25
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWSrlRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 12,
+            "end_line": 15
+          },
+          {
+            "name": "ManagedSnWSrlRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWSrlRouter r",
+            "start_line": 17,
+            "end_line": 19
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 22,
+            "end_line": 24
+          }
+        ]
+      }
+    },
+    {
+      "path": "src/routing/ManagedSnWStaticRouter.java",
+      "ext": ".java",
+      "size_bytes": 993,
+      "total_lines": 31,
+      "noncomment_loc": 20,
+      "meta": {
+        "imports": [
+          "core.Settings"
+        ],
+        "types": [
+          {
+            "kind": "class",
+            "name": "ManagedSnWStaticRouter",
+            "extends": "ManagedSprayAndWaitRouter",
+            "implements": "",
+            "start_line": 11,
+            "end_line": 31
+          }
+        ],
+        "methods": [
+          {
+            "name": "ManagedSnWStaticRouter",
+            "return_type": "<ctor>",
+            "params": "Settings s",
+            "start_line": 13,
+            "end_line": 21
+          },
+          {
+            "name": "ManagedSnWStaticRouter",
+            "return_type": "<ctor>",
+            "params": "ManagedSnWStaticRouter r",
+            "start_line": 23,
+            "end_line": 25
+          },
+          {
+            "name": "replicate",
+            "return_type": "SprayAndWaitRouter",
+            "params": "",
+            "start_line": 28,
+            "end_line": 30
+          }
+        ]
+      }
+    },
+    {
       "path": "src/routing/ManagedSprayAndWaitRouter.java",
       "ext": ".java",
-      "size_bytes": 11066,
+      "size_bytes": 11042,
       "total_lines": 265,
       "noncomment_loc": 233,
       "meta": {
@@ -5239,11 +7517,27 @@
       }
     },
     {
+      "path": "tests/build/DtnmaUnitTests$StubSampler.class",
+      "ext": ".class",
+      "size_bytes": 907,
+      "total_lines": 0,
+      "noncomment_loc": 0,
+      "meta": {}
+    },
+    {
+      "path": "tests/build/DtnmaUnitTests.class",
+      "ext": ".class",
+      "size_bytes": 46892,
+      "total_lines": 0,
+      "noncomment_loc": 0,
+      "meta": {}
+    },
+    {
       "path": "tests/DtnmaUnitTests.java",
       "ext": ".java",
-      "size_bytes": 74609,
-      "total_lines": 1360,
-      "noncomment_loc": 1197,
+      "size_bytes": 98235,
+      "total_lines": 1733,
+      "noncomment_loc": 1530,
       "meta": {
         "imports": [
           "java.io.ByteArrayInputStream",
@@ -5274,6 +7568,9 @@
           "movement.MovementModel",
           "movement.StationaryMovement",
           "routing.CongestionAwareSnWRouter",
+          "routing.KFCongProphetV2Router",
+          "routing.KFCongSnWRouter",
+          "routing.KalmanCongestionHelper",
           "routing.ControlAction",
           "routing.DtnmaAgent",
           "routing.DtnmaConfig",
@@ -5293,8 +7590,20 @@
           "routing.DtnmaSafetyShield",
           "routing.EddTelemetrySampler",
           "routing.ManagedEpidemicRouter",
+          "routing.ManagedEpidemicStaticRouter",
           "routing.ManagedMaxPropRouter",
+          "routing.ManagedMaxPropStaticRouter",
           "routing.ManagedProphetV2Router",
+          "routing.ManagedProphetV2StaticRouter",
+          "routing.ManagedSnWBufferOnlyRouter",
+          "routing.ManagedSnWEnergyOnlyRouter",
+          "routing.ManagedSnWNoDenseClusterCapRouter",
+          "routing.ManagedSnWNoEnergyFloorRouter",
+          "routing.ManagedSnWNoPeerBackpressureRouter",
+          "routing.ManagedSnWNoShortContactCapRouter",
+          "routing.ManagedSnWReplicaOnlyRouter",
+          "routing.ManagedSnWSrlRouter",
+          "routing.ManagedSnWStaticRouter",
           "routing.ManagedSprayAndWaitRouter",
           "routing.PredicateExpression",
           "routing.StateBasedRule",
@@ -5306,16 +7615,16 @@
             "name": "DtnmaUnitTests",
             "extends": "",
             "implements": "",
-            "start_line": 62,
-            "end_line": 1360
+            "start_line": 77,
+            "end_line": 1733
           },
           {
             "kind": "class",
             "name": "StubSampler",
             "extends": "EddTelemetrySampler",
             "implements": "",
-            "start_line": 77,
-            "end_line": 97
+            "start_line": 92,
+            "end_line": 112
           }
         ],
         "methods": [
@@ -5323,148 +7632,169 @@
             "name": "check",
             "return_type": "void",
             "params": "boolean cond, String name, String detail",
-            "start_line": 67,
-            "end_line": 75
+            "start_line": 82,
+            "end_line": 90
           },
           {
             "name": "getEddValue",
             "return_type": "double",
             "params": "String eddName",
-            "start_line": 89,
-            "end_line": 96
+            "start_line": 104,
+            "end_line": 111
           },
           {
             "name": "test1SafetyShieldInvariantsAndLiveness",
             "return_type": "void",
             "params": "",
-            "start_line": 99,
-            "end_line": 151
+            "start_line": 114,
+            "end_line": 166
           },
           {
             "name": "test5BeaconQuantizationAndWireSizes",
             "return_type": "void",
             "params": "",
-            "start_line": 153,
-            "end_line": 170
+            "start_line": 168,
+            "end_line": 185
           },
           {
             "name": "test6BinaryTokenConservationAtRelay",
             "return_type": "void",
             "params": "",
-            "start_line": 172,
-            "end_line": 194
+            "start_line": 187,
+            "end_line": 209
           },
           {
             "name": "test7AllCriticalFullBufferZeroOvershoot",
             "return_type": "void",
             "params": "",
-            "start_line": 196,
-            "end_line": 287
+            "start_line": 211,
+            "end_line": 302
           },
           {
             "name": "test9ProtectedFifoEvictionAndCriticalOccupancy",
             "return_type": "void",
             "params": "",
-            "start_line": 289,
-            "end_line": 344
+            "start_line": 304,
+            "end_line": 359
           },
           {
             "name": "test11ComponentLadderAndDownlinkControl",
             "return_type": "void",
             "params": "",
-            "start_line": 346,
-            "end_line": 392
+            "start_line": 361,
+            "end_line": 407
           },
           {
             "name": "test12DownlinkInBandControlAdoption",
             "return_type": "void",
             "params": "",
-            "start_line": 394,
-            "end_line": 452
+            "start_line": 409,
+            "end_line": 467
           },
           {
             "name": "test13ComposedStockRoutersProtection",
             "return_type": "void",
             "params": "",
-            "start_line": 454,
-            "end_line": 517
+            "start_line": 469,
+            "end_line": 532
           },
           {
             "name": "test15ManagementParadigmsM0M1M2",
             "return_type": "void",
             "params": "",
-            "start_line": 519,
-            "end_line": 596
+            "start_line": 534,
+            "end_line": 611
           },
           {
             "name": "test18InterventionTiersPresetsAndCatchAllRule",
             "return_type": "void",
             "params": "",
-            "start_line": 598,
-            "end_line": 700
+            "start_line": 613,
+            "end_line": 715
           },
           {
             "name": "deleteRecursive",
             "return_type": "void",
             "params": "File f",
-            "start_line": 702,
-            "end_line": 711
+            "start_line": 717,
+            "end_line": 726
           },
           {
             "name": "test20NominalBackpressureAndAckEvictionSplit",
             "return_type": "void",
             "params": "",
-            "start_line": 713,
-            "end_line": 864
+            "start_line": 728,
+            "end_line": 879
           },
           {
             "name": "test21EnergyOnlyGuardsAndDownlinkReport",
             "return_type": "void",
             "params": "",
-            "start_line": 866,
-            "end_line": 990
+            "start_line": 881,
+            "end_line": 1005
           },
           {
             "name": "test23FirstClassMobilityEdds",
             "return_type": "void",
             "params": "",
-            "start_line": 992,
-            "end_line": 1058
+            "start_line": 1007,
+            "end_line": 1073
           },
           {
             "name": "test24MobilityAwareControllerAndAblations",
             "return_type": "void",
             "params": "",
-            "start_line": 1060,
-            "end_line": 1140
+            "start_line": 1075,
+            "end_line": 1155
           },
           {
             "name": "test25DeployabilityOverheadMetricsInReport",
             "return_type": "void",
             "params": "",
-            "start_line": 1142,
-            "end_line": 1210
+            "start_line": 1157,
+            "end_line": 1225
           },
           {
             "name": "test26CrossSubstrateMobAndAblationPresets",
             "return_type": "void",
             "params": "",
-            "start_line": 1212,
-            "end_line": 1274
+            "start_line": 1227,
+            "end_line": 1289
           },
           {
             "name": "test27CongestionAwareSnWBaseline",
             "return_type": "void",
             "params": "",
-            "start_line": 1276,
-            "end_line": 1330
+            "start_line": 1291,
+            "end_line": 1345
+          },
+          {
+            "name": "test28UnifiedFrameworkPresetsAndKpiConservation",
+            "return_type": "void",
+            "params": "",
+            "start_line": 1347,
+            "end_line": 1486
+          },
+          {
+            "name": "test29LeaveOneOutMechanismAblationPresets",
+            "return_type": "void",
+            "params": "",
+            "start_line": 1488,
+            "end_line": 1655
+          },
+          {
+            "name": "test30KalmanCongestionBaseline",
+            "return_type": "void",
+            "params": "",
+            "start_line": 1657,
+            "end_line": 1700
           },
           {
             "name": "main",
             "return_type": "void",
             "params": "String[] args",
-            "start_line": 1332,
-            "end_line": 1359
+            "start_line": 1702,
+            "end_line": 1732
           }
         ]
       }
@@ -5531,6 +7861,33 @@
             "name": "main",
             "start_line": 424,
             "end_line": 613
+          }
+        ],
+        "classes": []
+      }
+    },
+    {
+      "path": "tools/audit_suite24h_smoke.py",
+      "ext": ".py",
+      "size_bytes": 4737,
+      "total_lines": 132,
+      "noncomment_loc": 107,
+      "meta": {
+        "functions": [
+          {
+            "name": "parse_kv",
+            "start_line": 14,
+            "end_line": 25
+          },
+          {
+            "name": "audit_dir",
+            "start_line": 28,
+            "end_line": 120
+          },
+          {
+            "name": "main",
+            "start_line": 123,
+            "end_line": 128
           }
         ],
         "classes": []
@@ -5683,6 +8040,97 @@
             "name": "main",
             "start_line": 1870,
             "end_line": 1958
+          }
+        ],
+        "classes": []
+      }
+    },
+    {
+      "path": "tools/build_suite24h_package.py",
+      "ext": ".py",
+      "size_bytes": 35166,
+      "total_lines": 689,
+      "noncomment_loc": 619,
+      "meta": {
+        "functions": [
+          {
+            "name": "parse_kv_report",
+            "start_line": 78,
+            "end_line": 91
+          },
+          {
+            "name": "load_all_runs",
+            "start_line": 94,
+            "end_line": 188
+          },
+          {
+            "name": "mean_ci95",
+            "start_line": 191,
+            "end_line": 202
+          },
+          {
+            "name": "paired_test",
+            "start_line": 205,
+            "end_line": 250
+          },
+          {
+            "name": "apply_holm",
+            "start_line": 253,
+            "end_line": 278
+          },
+          {
+            "name": "run_paired_spec",
+            "start_line": 281,
+            "end_line": 311
+          },
+          {
+            "name": "main",
+            "start_line": 314,
+            "end_line": 685
+          }
+        ],
+        "classes": []
+      }
+    },
+    {
+      "path": "tools/extract_suite24h_audit_summaries.py",
+      "ext": ".py",
+      "size_bytes": 6028,
+      "total_lines": 166,
+      "noncomment_loc": 144,
+      "meta": {
+        "functions": [
+          {
+            "name": "process_file",
+            "start_line": 41,
+            "end_line": 97
+          },
+          {
+            "name": "main",
+            "start_line": 100,
+            "end_line": 162
+          }
+        ],
+        "classes": []
+      }
+    },
+    {
+      "path": "tools/generate_suite24h_scenarios.py",
+      "ext": ".py",
+      "size_bytes": 10440,
+      "total_lines": 330,
+      "noncomment_loc": 270,
+      "meta": {
+        "functions": [
+          {
+            "name": "render_scenario",
+            "start_line": 230,
+            "end_line": 269
+          },
+          {
+            "name": "main",
+            "start_line": 272,
+            "end_line": 326
           }
         ],
         "classes": []
@@ -5870,11 +8318,73 @@
       }
     },
     {
+      "path": "tools/plot_suite24h_figures.py",
+      "ext": ".py",
+      "size_bytes": 38887,
+      "total_lines": 801,
+      "noncomment_loc": 676,
+      "meta": {
+        "functions": [
+          {
+            "name": "save_fig",
+            "start_line": 64,
+            "end_line": 70
+          },
+          {
+            "name": "ci95_half",
+            "start_line": 73,
+            "end_line": 82
+          },
+          {
+            "name": "load_timelines",
+            "start_line": 85,
+            "end_line": 109
+          },
+          {
+            "name": "plot_fig1",
+            "start_line": 115,
+            "end_line": 169
+          },
+          {
+            "name": "plot_fig2",
+            "start_line": 175,
+            "end_line": 251
+          },
+          {
+            "name": "plot_fig3",
+            "start_line": 257,
+            "end_line": 357
+          },
+          {
+            "name": "plot_fig4",
+            "start_line": 363,
+            "end_line": 534
+          },
+          {
+            "name": "plot_fig5",
+            "start_line": 540,
+            "end_line": 676
+          },
+          {
+            "name": "plot_fig6",
+            "start_line": 682,
+            "end_line": 786
+          },
+          {
+            "name": "main",
+            "start_line": 789,
+            "end_line": 797
+          }
+        ],
+        "classes": []
+      }
+    },
+    {
       "path": "tools/README.md",
       "ext": ".md",
-      "size_bytes": 4496,
-      "total_lines": 71,
-      "noncomment_loc": 49,
+      "size_bytes": 5368,
+      "total_lines": 52,
+      "noncomment_loc": 34,
       "meta": {}
     },
     {
@@ -5956,6 +8466,58 @@
             "name": "main",
             "start_line": 86,
             "end_line": 181
+          }
+        ],
+        "classes": []
+      }
+    },
+    {
+      "path": "tools/run_suite24h_campaign.py",
+      "ext": ".py",
+      "size_bytes": 9639,
+      "total_lines": 259,
+      "noncomment_loc": 228,
+      "meta": {
+        "functions": [
+          {
+            "name": "utc_now",
+            "start_line": 36,
+            "end_line": 37
+          },
+          {
+            "name": "count_completed_reports",
+            "start_line": 40,
+            "end_line": 48
+          },
+          {
+            "name": "read_report_dir",
+            "start_line": 51,
+            "end_line": 58
+          },
+          {
+            "name": "write_status",
+            "start_line": 61,
+            "end_line": 66
+          },
+          {
+            "name": "sha256_file",
+            "start_line": 69,
+            "end_line": 74
+          },
+          {
+            "name": "write_manifest",
+            "start_line": 77,
+            "end_line": 92
+          },
+          {
+            "name": "run_runner",
+            "start_line": 95,
+            "end_line": 113
+          },
+          {
+            "name": "main",
+            "start_line": 116,
+            "end_line": 255
           }
         ],
         "classes": []
@@ -6176,104 +8738,156 @@
       "default": "\"JOINT\"",
       "line": 71,
       "clamp": "none"
+    },
+    {
+      "key": "enableShortContactCap",
+      "type": "boolean",
+      "default": "true",
+      "line": 74,
+      "clamp": "none"
+    },
+    {
+      "key": "enableDenseClusterCap",
+      "type": "boolean",
+      "default": "true",
+      "line": 75,
+      "clamp": "none"
+    },
+    {
+      "key": "enablePeerBackpressure",
+      "type": "boolean",
+      "default": "true",
+      "line": 76,
+      "clamp": "none"
+    },
+    {
+      "key": "enableEnergyFloor",
+      "type": "boolean",
+      "default": "true",
+      "line": 77,
+      "clamp": "none"
     }
   ],
   "unit_checks": [
     {
       "label": "Test1a: Shield S1 distinguishes CritQ/active-surge {0} from steady full bulk cache (P4 admissible)",
-      "line": 128
+      "line": 143
     },
     {
       "label": "Test1b: Shield S2 energy SoC<0.20 survival failsafe restricts to {0,1}",
-      "line": 135
+      "line": 150
     },
     {
       "label": "Test1c: Shield S3 dense storm guard blocks high-spray {6,7}",
-      "line": 142
+      "line": 157
     },
     {
       "label": "Test1d: Shield S4 priority-100 rule enforces quota<=2 while keeping liveness",
-      "line": 149
+      "line": 164
     },
     {
       "label": "Test5: ContactBeacon 16B wire quantization & 4B ACK ID size",
-      "line": 168
+      "line": 183
     },
     {
       "label": "Test6: Relay-time adaptive split enforces exact Binary Token Conservation",
-      "line": 193
+      "line": 208
     },
     {
       "label": "Test7: All-Critical Full-Buffer enforces occ <= 1.0 & never evicts un-ACKed critical copies",
-      "line": 248
+      "line": 263
     },
     {
       "label": "Test8: localCreationRejected audit, ManagedSprayAndWait protection & DtnmaM2MobRouter flags",
-      "line": 284
+      "line": 299
     },
     {
       "label": "Test9: Protected FIFO evicts oldest bulk before copies=1 while protecting critical & reporting critical occupancy",
-      "line": 339
+      "line": 354
     },
     {
       "label": "Test11: M2-SRL CPU counter, M0b L=6 preset & CTRL/TELEM classification",
-      "line": 389
+      "line": 404
     },
     {
       "label": "Test12: In-band RFC 9675 Downlink CTRL_UPDATE V1/V2 delivery triggers live shield & SRL reconfig",
-      "line": 448
+      "line": 463
     },
     {
       "label": "Test13: Composed Managed{SnW,PRoPHETv2,MaxProp,Epidemic} protect un-ACKed critical & track split rejections",
-      "line": 515
+      "line": 530
     },
     {
       "label": "Test15: M0 vs M1 remote-only vs M2 local SRL split & repeated CTRL_UPDATE",
-      "line": 593
+      "line": 608
     },
     {
       "label": "Test18: InterventionTier 1/3, M0b..M2-Mob presets, densityAdaptiveBeacons, & rules_vdtn catch-all release",
-      "line": 697
+      "line": 712
     },
     {
       "label": "Test20: Nominal backpressure (P3), isHostKnownAcked, & ACKed critical eviction split work cleanly",
-      "line": 844
+      "line": 859
     },
     {
       "label": "Test20: Nominal backpressure (P3), isHostKnownAcked, & ACKed critical eviction split",
-      "line": 851
+      "line": 866
     },
     {
       "label": "Test21: M0e-25 energy guard & DtnmaMetricsReport downlink adoption tracking",
-      "line": 971
+      "line": 986
     },
     {
       "label": "Test21: M0e-25 energy guard & downlink tracking",
-      "line": 977
+      "line": 992
     },
     {
       "label": "Test23: First-class mobility EDDs (duration, ICT, encounter rate, energy TTD, stateBytes)",
-      "line": 1055
+      "line": 1070
     },
     {
       "label": "Test24: M2-Mob coordinates graduated energy TTD, contact duration cap, and ablation switches",
-      "line": 1136
+      "line": 1151
     },
     {
       "label": "Test25: DtnmaMetricsReport emits mobile deployability & mobility summary metrics",
-      "line": 1200
+      "line": 1215
     },
     {
       "label": "Test25: DtnmaMetricsReport emits mobile deployability metrics",
-      "line": 1204
+      "line": 1219
     },
     {
       "label": "Test26: M2_MOBILITY_AWARE runs across Managed{SnW,PRoPHETv2,MaxProp,Epidemic} and ablation presets preserve mode",
-      "line": 1272
+      "line": 1287
     },
     {
       "label": "Test27: CongestionAwareSnWRouter tracks encounter utility and enforces static energy cutoff",
-      "line": 1327
+      "line": 1342
+    },
+    {
+      "label": "Test28: Unified presets, L_crit=6 parity, Option E1 energy conservation, and CPU/beacon counters",
+      "line": 1474
+    },
+    {
+      "label": "Test28: Unified presets and KPI conservation",
+      "line": 1480
+    },
+    {
+      "label": "Test29: 4 Leave-one-out mechanism ablation presets isolate each target rule cleanly",
+      "line": 1643
+    },
+    {
+      "label": "Test29: 4 Leave-one-out mechanism ablation presets",
+      "line": 1650
+    },
+    {
+      "label": "Test30: KalmanCongestionHelper + KFCong{SnW,ProphetV2} replication & utility",
+      "line": 1691
+    },
+    {
+      "label": "Test30: KalmanCongestionHelper + KFCong{SnW,ProphetV2} replication & utility",
+      "line": 1695
     }
   ]
 }

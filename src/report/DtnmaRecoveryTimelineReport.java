@@ -19,6 +19,7 @@ import core.Message;
 import core.MessageListener;
 import core.SimClock;
 import core.UpdateListener;
+import routing.ActiveRouter;
 import routing.DtnmaAgent;
 import routing.DtnmaConfig;
 import routing.DtnmaManagedRouter;
@@ -50,14 +51,21 @@ public class DtnmaRecoveryTimelineReport extends Report implements UpdateListene
         final double shieldSafeFrac;
         final double meanAoi;
         final double v1Frac;
+        final double meanBufferOcc;
+        final int fieldAliveNodes;
+        final double fieldMeanSoc;
 
-        Snapshot(double t, int alive, double soc, double safe, double aoi, double v1) {
+        Snapshot(double t, int alive, double soc, double safe, double aoi, double v1,
+                 double meanBufOcc, int fieldAlive, double fieldSoc) {
             this.simTime = t;
             this.aliveNodes = alive;
             this.meanSoc = soc;
             this.shieldSafeFrac = safe;
             this.meanAoi = aoi;
             this.v1Frac = v1;
+            this.meanBufferOcc = meanBufOcc;
+            this.fieldAliveNodes = fieldAlive;
+            this.fieldMeanSoc = fieldSoc;
         }
     }
 
@@ -171,6 +179,11 @@ public class DtnmaRecoveryTimelineReport extends Report implements UpdateListene
         int alive = 0;
         double socSum = 0.0;
         int energyHosts = 0;
+        int fieldAlive = 0;
+        double fieldSocSum = 0.0;
+        int fieldEnergyHosts = 0;
+        double fieldBufOccSum = 0.0;
+        int fieldBufHosts = 0;
         int dtnmaAlive = 0;
         int safeOrShieldCount = 0;
         int v1Adopted = 0;
@@ -182,11 +195,15 @@ public class DtnmaRecoveryTimelineReport extends Report implements UpdateListene
                 if (isAlive) {
                     alive++;
                 }
+                double hostSoc = 1.0;
+                boolean hasHostEnergy = false;
                 if (h.getRouter() instanceof DtnmaManagedRouter) {
                     DtnmaManagedRouter mr = (DtnmaManagedRouter) h.getRouter();
                     DtnmaAgent dr = mr.getDtnmaAgent();
-                    socSum += mr.getEnergySoc();
+                    hostSoc = mr.getEnergySoc();
+                    socSum += hostSoc;
                     energyHosts++;
+                    hasHostEnergy = true;
                     if (isAlive && dr != null) {
                         dtnmaAlive++;
                         if (dr.getEffectiveManagementMode() != DtnmaConfig.ManagementMode.M0_STATIC
@@ -202,11 +219,38 @@ public class DtnmaRecoveryTimelineReport extends Report implements UpdateListene
                 } else if (eObj instanceof Double) {
                     double curE = (Double) eObj;
                     Double initE = this.initialEnergyByHost.get(h.getAddress());
-                    double soc = (initE != null && initE > 0.0)
+                    hostSoc = (initE != null && initE > 0.0)
                             ? Math.max(0.0, Math.min(1.0, curE / initE))
                             : (curE > 0.0 ? 1.0 : 0.0);
-                    socSum += soc;
+                    socSum += hostSoc;
                     energyHosts++;
+                    hasHostEnergy = true;
+                }
+
+                boolean isMgr = h.toString().startsWith("mgr");
+                if (!isMgr) {
+                    Double initE = this.initialEnergyByHost.get(h.getAddress());
+                    double emInit = (h.getRouter() instanceof ActiveRouter && ((ActiveRouter) h.getRouter()).getEnergyModel() != null)
+                            ? ((ActiveRouter) h.getRouter()).getEnergyModel().getInitialEnergy()
+                            : (initE != null ? initE : -1.0);
+                    boolean isField = (emInit <= 0.0 || emInit < 100000.0);
+                    if (isField) {
+                        if (isAlive) {
+                            fieldAlive++;
+                            if (h.getRouter() != null) {
+                                long bSize = h.getRouter().getBufferSize();
+                                if (bSize > 0 && bSize != Integer.MAX_VALUE) {
+                                    double q = Math.max(0.0, (double) (bSize - h.getRouter().getFreeBufferSize()) / bSize);
+                                    fieldBufOccSum += q;
+                                    fieldBufHosts++;
+                                }
+                            }
+                        }
+                        if (hasHostEnergy) {
+                            fieldSocSum += hostSoc;
+                            fieldEnergyHosts++;
+                        }
+                    }
                 }
             }
         }
@@ -225,13 +269,16 @@ public class DtnmaRecoveryTimelineReport extends Report implements UpdateListene
         double safeFrac = dtnmaAlive > 0 ? (double) safeOrShieldCount / dtnmaAlive : 0.0;
         double meanAoi = aoiCnt > 0 ? aoiSum / aoiCnt : 0.0;
         double v1Frac = dtnmaAlive > 0 ? (double) v1Adopted / dtnmaAlive : 0.0;
+        double meanBufOcc = fieldBufHosts > 0 ? fieldBufOccSum / fieldBufHosts : 0.0;
+        double fieldMeanSoc = fieldEnergyHosts > 0 ? fieldSocSum / fieldEnergyHosts : meanSoc;
 
-        this.snapshots.add(new Snapshot(now, alive, meanSoc, safeFrac, meanAoi, v1Frac));
+        this.snapshots.add(new Snapshot(now, alive, meanSoc, safeFrac, meanAoi, v1Frac,
+                meanBufOcc, fieldAlive, fieldMeanSoc));
     }
 
     @Override
     public void done() {
-        write("# SimTime\tAliveNodes\tMeanSoC\tShieldOrSafeFrac\tRollingDeliv\tRollingCritDeliv\tMeanAoI\tAdoptedCtrlV1Frac");
+        write("# SimTime\tAliveNodes\tMeanSoC\tShieldOrSafeFrac\tRollingDeliv\tRollingCritDeliv\tMeanAoI\tAdoptedCtrlV1Frac\tMeanBufferOcc\tFieldAliveNodes\tFieldMeanSoC");
         double simEnd = getSimTime();
         for (Snapshot snap : this.snapshots) {
             double t = snap.simTime;
@@ -251,9 +298,10 @@ public class DtnmaRecoveryTimelineReport extends Report implements UpdateListene
             }
             double rollDel = totWin > 0 ? (double) delWin / totWin : 0.0;
             double rollCritDel = critTot > 0 ? (double) critDel / critTot : 0.0;
-            write(String.format(Locale.US, "%.1f\t%d\t%.4f\t%.4f\t%.4f\t%.4f\t%.2f\t%.4f",
+            write(String.format(Locale.US, "%.1f\t%d\t%.4f\t%.4f\t%.4f\t%.4f\t%.2f\t%.4f\t%.4f\t%d\t%.4f",
                     t, snap.aliveNodes, snap.meanSoc, snap.shieldSafeFrac,
-                    rollDel, rollCritDel, snap.meanAoi, snap.v1Frac));
+                    rollDel, rollCritDel, snap.meanAoi, snap.v1Frac,
+                    snap.meanBufferOcc, snap.fieldAliveNodes, snap.fieldMeanSoc));
         }
         super.done();
     }

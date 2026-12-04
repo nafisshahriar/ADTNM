@@ -1,78 +1,65 @@
 # Chapter 2: Zero-Background Primer for Newcomers
 
-> **Target Audience:** New team members and reviewers with zero prior DTN, IETF RFC, or simulator background.  
-> **Prerequisites:** None. **Acronyms expanded in full on first appearance.**
+> **Audience:** Students, engineers, or reviewers new to Delay/Disruption-Tolerant Networking (`DTN`), RFC 9675, Option E1 radio energy modeling, Kalman congestion baselines, or **The ONE Simulator**. No prior domain knowledge is assumed.
 
 ---
 
-## 1. What Makes a DTN Different from the Internet?
+## 1. Why Classical Internet Networking Breaks Under Mobility Disruption
 
-On the everyday Internet (`TCP/IP`), you assume two things are true almost all the time:
-1. An **end-to-end path** exists between your phone and a server right now.
-2. **Round-trip delays** are tens of milliseconds, so asking *"Did you get that packet?"* happens nearly instantaneously.
+Conventional TCP/IP protocols assume a stable end-to-end physical path exists from sender to receiver at the moment a packet leaves a host. Whenever two urban vehicles pass within `35 m` Bluetooth range for only `6–15 s`, or an emergency telemetry alert must cross disconnected city neighborhoods without cellular towers, TCP handshakes time out cleanly and packets vanish.
 
-In a **Delay/Disruption-Tolerant Network (DTN)** — disaster-response vehicular fleets, challenged urban transit, or unmanned aerial relays (`vDTN`, `UAV`) — both assumptions break:
-- Nodes move out of radio range or behind urban obstacles, run on batteries, or lose radios for **minutes to hours**.
-- There may *never* be a simultaneous path from sender `A` to receiver `D`: `A` hands data to `B` at `t = 5 min`, `B` drives across town, meets `C` at `t = 22 min`, and `C` delivers to `D` at `t = 40 min`.
+**Delay/Disruption-Tolerant Networking (`DTN`)** solves intermittent connectivity using **Store-Carry-Forward** custody:
 
-Because packets cannot simply wait on a wire, DTNs use **Store-Carry-Forward** (**RFC 9171**, *Bundle Protocol Version 7*, Burleigh et al., Jan 2022). Data units called **bundles** sit inside node flash/RAM buffers while carriers physically move through space.
+```text
+  Source Node A ──(contact)──> Relay Vehicle B ──(physically carries in RAM/Flash)──> Sink C
+                                     ^
+                                     |--- Finite buffer (e.g. 5-20 MB) & finite battery (e.g. 5.3-7.3 kJ)
+```
 
-> [!TIP] INTUITION
-> Think of DTN bundles like **relay baton messages carried by couriers**. If a courier runs out of backpack space (`buffer overflow`), critical triage dispatches (`CRIT_`) risk being thrown in the ditch to make room for low-priority telemetry logs (`BULK_`), OR a courier sprints back and forth handing copies to everyone until their battery dies (`energy blackout`).
-
----
-
-## 2. Four Classical Routing Strategies — And Why Routing Alone Isn't Management
-
-Before ADTNM, researchers invented different forwarding algorithms deciding **who gets a copy of a bundle** during brief wireless encounters (*contacts*):
-
-| Router Class | Forwarding Idea | Strength | Failure Mode Under Stress |
-|---|---|---|---|
-| **Epidemic** (`EpidemicRouter`) | Flood every missing bundle to every neighbor met | Minimal latency when buffers & batteries are infinite | Rapidly exhausts buffers and batteries (`14–16/126` survivors in energy blackouts) |
-| **PRoPHETv2** (`ProphetV2Router`, **RFC 6693**) | Track encounter probabilities $P(a, b)$; forward only to higher-probability carriers | Avoids blind flooding in structured mobility | Drops low-utility critical packets when congestion hits, still drains batteries |
-| **MaxProp** (`MaxPropRouter`) | Estimate path delivery likelihood via Dijkstra over encounter rates + ACK deletion | High throughput under moderate load | Drops bundles by internal hop/cost order rather than operational criticality |
-| **Spray-and-Wait** (`SprayAndWaitRouter`) | Binary mode: hand half of $L$ remaining copy tokens (`L_init = 6`) per contact until $L = 1$ (direct delivery only) | Bounded replication overhead (`<= L` copies) | Rigid static $L$ under surges unless dynamically throttled or prioritized |
-
-Notice the key distinction: **routing algorithms answer *"who should carry this next?"* — management answers *"given scarce battery, surging traffic, and critical-safety goals right now, how much bulk replication, ingress admission, and buffer space should the node permit?"***
+Instead of dropping bundles when no next hop exists, every DTN node stores self-contained messages (**bundles**) in a local buffer, physically carries them as pedestrians, cars, delivery vans, or trams move through street topologies, and opportunistically forwards copies when another node moves inside radio range.
 
 ---
 
-## 3. Why Centralized Management Fails in DTNs (RFC 9675 & RFC 7575)
+## 2. Two Core Resource Problems in Urban Challenged Networks
 
-In an ordinary cloud cluster (`SNMP` / `RESTCONF`), a central **Manager** continuously polls switches every few seconds and pushes fixes immediately. In a DTN, trying to manage nodes solely from a central ground station hits a physics wall:
+Because urban mobile nodes operate with finite buffer memory and finite batteries (`scanEnergy = 0.05 W` idle discovery floor plus `0.90 W` active radio TX/RX), opportunistic forwarding creates two intertwined hazards:
 
-1. **Timescale Mismatch (Stale Control Loops):** When a remote Manager sits behind opportunistic relays, its unicast `CTRL_UPDATE_*` control bundles take **hundreds to thousands of seconds** to traverse multi-hop trajectories. In `Env 1` Stress (`n = 19`), `M1-Remote` suffers a collapse during sustained `Event C` overload (`50.07%` Event C bulk vs `67.22%` under local `M2-Mob`, `-17.14 pp`), because delayed throttle/recovery waves arrive well out of phase with local queue surges.
-2. **Energy & Critical-Safety Trade-Offs:** Conversely, unconstrained flooding (`Epidemic` drops to `6.05/126` survivors and `23.76%` critical delivery) or unmanaged encounter heuristics (`CongestionAwareSnW` preserves `126/126` nodes but loses `58.63` unique critical faults, `71.06%` CritDel) fail to coordinate battery longevity with critical alert protection.
-
-Two IETF/IRTF specifications define the conceptual solution ADTNM adapts:
-- **IETF RFC 9675 (*Delay-Tolerant Networking Management Architecture*, Birrane et al., Nov 2024):** Replaces synchronous polling with asynchronous **Agents** executing local **State-Based Rules (SRL)** parameterized by locally observable **Externally Defined Data (EDD)**, emitting compact **Application Resource Identifier (ARI)** audit records and executing **Controls** autonomously when disconnected from a **Manager**.
-- **IRTF RFC 7575 (*Autonomic Networking*, Behringer et al., June 2015):** Defines **autonomic self-management** (`self-configuring`, `self-healing`, `self-optimizing`, `self-protecting`) alongside **explicit safety/human constraints** — autonomy operates strictly inside hard guardrails rather than unrestrained black-box optimization.
-
-> [!NOTE] SUPERVISOR NOTE
-> ADTNM is **RFC 9675-inspired** and **RFC 7575-inspired**. It borrows their architectural separation of roles, data models, and closed-loop constraints inside Java objects; it does **not** claim byte-level CBOR wire compatibility with IETF DTNMA drafts or ION. See [`Appendix A`](../appendices/appendix_a_rfc_conformance.md).
+1. **Emergency Blindness under Buffer Saturation:** Opportunistic routers mix urgent system faults (`CRITICAL_FAULT_` uplinks, `16–32 KB`) in the same FIFO queue as massive routine transfers (`BULK_` payloads, `400–900 KB`). During sudden traffic bursts (**Events A, B, C**), incoming bulk traffic evicts urgent fault alerts permanently (`96–250` unique critical alerts evicted in 24-hour runs).
+2. **Blind Battery Exhaustion & Dead-Node Stranding (`InBufferAtEnd`):** When forwarding protocols replicate bundles indiscriminately (`Epidemic`, `MaxProp`) or forward into already-congested peers (`ProphetV2`, `SprayAndWait`), field nodes exhaust their batteries mid-mission. In **The ONE** simulator, once a node reaches `0.0 J`, `ActiveRouter.update()` halts completely—permanently stranding every buffered bundle inside dead nodes until simulation end.
 
 ---
 
-## 4. How The ONE Simulator Runs a Scenario
+## 3. Five Protocols You Will Meet in This Repository
 
-**The ONE** (*Opportunistic Network Environment*, `n:\R&D\cog\the-one\`) advances simulated wall time in discrete **`0.1 s`** steps (**tick interval**, `MovementModel.worldSize` & `Scenario.updateInterval = 0.1`):
+ADTNM evaluates management atop **four established DTN routing substrates** plus **two non-DTNMA comparison baselines**:
 
-1. **Scenario Parsing:** `.txt` config files (`scenarios/scenario_dtnma.txt` layered atop `dtnma_params_default.txt`) instantiate groups of `DTNHost` nodes, movement models (e.g., Helsinki `MapBasedMovement`), radio interfaces, `EnergyModel` batteries, traffic generators (`CRIT_` and `BULK_` prefixes), and one `MessageRouter` prototype per group.
-2. **Every `0.1 s` Simulation Tick:**
-   - Nodes advance along roads/trajectories; radios discover neighbors within range and open/close `Connection` objects.
-   - Active transfers advance byte-by-byte at `transmitSpeed`; completed transfers fire `MessageListener` hooks and energy consumption debits (`scanEnergy`, `transmitEnergy`, `receiveEnergy`).
-   - Each node's router executes `update()` (`DtnmaRouter.update()` delegates to `DtnmaAgent.onBeforeUpdate(...)`), which runs fast per-tick protection + autonomic decision epochs.
-3. **End-of-Simulation Reporting:** Registered `Report` classes flush raw `.txt` files into the scenario's `reports/` folder (`MessageStatsReport`, `DtnmaMetricsReport`, `DtnmaAuditReport`, `DtnmaRecoveryTimelineReport`).
+1. **Epidemic Routing (`EpidemicRouter`):** Floods every bundle to every encountered peer lacking a copy. Achieves near-minimum delay in lightly loaded infinite networks, yet collapses completely under finite energy (`0.0 / 120` survivors, `189.2` overhead ratio in 24h center runs).
+2. **PRoPHETv2 (`ProphetV2Router`, RFC 6693):** Estimates probabilistic delivery likelihood $P(a, b) \in [0, 1]$ per encountered peer with transitivity and time aging, forwarding only when peer predictability improves (`peerPred >= myPred`). Over-relays along popular hubs without queue/energy feedback (`0.05 / 120` alive in 24h).
+3. **MaxProp (`MaxPropRouter`):** Estimates path costs over peer encounter frequencies, granting low-hop bundles (`hopCount < threshold`) priority propagation and using cost-ordered drop decisions (`MaxPropComparator`). Rapid head-start spreading drains batteries (`0.0 / 120` alive in 24h).
+4. **Binary Spray-and-Wait (`SprayAndWaitRouter`):** Attaches a discrete copy budget $L = 6$ to each new bundle. Each relay hands off $\lceil L / 2 \rceil$ tokens while retaining $\lfloor L / 2 \rfloor$; once $L = 1$, the holder waits strictly for the final destination (`51.95 / 120` alive, `76.35%` CritDel).
+5. **Congestion Baselines (`KFCong*Router` & `CongestionAwareSnWRouter`):**
+   - **`CongestionAwareSnWRouter`:** Uses 5-minute encounter rates and a hard `25%` battery cutoff alongside binary Spray-and-Wait, without separating critical traffic classes.
+   - **`KFCongSnWRouter` & `KFCongProphetV2Router`** (*Kalman-Filtered Congestion Control*, inspired by Goudar & Batabyal 2022): Run a 1-D scalar Kalman filter combining queue fill and 60-second drop intensity to cap per-contact transfers and rank messages by remaining-TTL/hop utility. Because they lack explicit critical-priority locks and peer beacons, congested queues still evict `93.7–156.2` unique critical alerts.
 
 ---
 
-## 5. Core Challenges That Motivated ADTNM
+## 4. What ADTNM Adds: Conceptual Inspiration from RFC 9675 & RFC 7575
 
-Every mechanism in Chapters `04a`–`04d` traces directly to four failure behaviors observed in simulator experiments:
+Rather than inventing a 5th routing heuristic, **ADTNM** borrows architectural separation from two IETF/IRTF standards:
 
-1. **Silent Critical Drop Under Congestion:** Without explicit priority classification and reserve enforcement, critical `CRIT_` fault alerts are dropped alongside bulk traffic under buffer contention.
-2. **Stale Redundant Replicas Starving Live Traffic:** Once a critical bundle reaches its destination, redundant copies still in relay buffers keep displacing fresh un-ACKed payloads until explicit delivery acknowledgments (`4 B` `ACK`s) prune them.
-3. **Battery Blackout Collapse:** Aggressive routers (`Epidemic`, `MaxProp`) transmit bulk relays until `SoC -> 0`, knocking out nodes and severing connectivity unless energy-horizon or local battery guards engage cleanly.
-4. **Delayed Remote Stale-Throttling & Rigid Thresholds:** Remote Manager commands arrive too slowly for transient bursts, while rigid static thresholds fail to adapt to contact duration and inter-contact intervals — motivating closed-form `M2_MOBILITY_AWARE` coordination inside hard `S1–S4` Shield limits.
+- **IETF RFC 9675 (*DTN Management Architecture*, Nov 2024):** Defines asynchronous node-local management using **Externally Defined Data (`EDD`)** telemetry variables, declarative **State-Based Rules (`SRL`)**, compact parameterized controls (`CTRL`), and traceable **Application Resource Identifiers (`ARI`)**. Because long delays make synchronous round-trip queries (`SNMP`/`NETCONF`) brittle, agents act autonomously on local observations.
+- **IRTF RFC 7575 (*Autonomic Networking*, June 2015):** Formalizes self-protecting closed control loops that continuously sense local state, react immediately to local resource hazards, and recover promptly when overload subsides.
 
-![The ONE Swing GUI Live Capture at t=360s on Helsinki Map](../screenshots/annotated/01_the_one_gui_annotated.png)
+> **Important Scope Clarification:** ADTNM adapts these architectural abstractions inside Java (`DtnmaAgent`, `EddTelemetrySampler`, `StateBasedRule`, `DtnmaSafetyShield`). It does **not** implement RFC 9675 binary `CBOR` wire encoding or claim cross-vendor wire-format protocol compliance.
+
+---
+
+## 5. How The ONE Simulator Works (and Our Option E1 Energy Extension)
+
+**The ONE** (*Opportunistic Network Environment*) executes discrete simulation ticks (`Scenario.updateInterval = 0.5 s` across `endTime = 86,400 s` = `24 hours`):
+1. **Mobility Step:** Updates pedestrian, vehicle, and tram positions along Helsinki street maps (`ShortestPathMapBasedMovement` & `MapRouteMovement`).
+2. **Interface Step:** Computes radio link-up and link-down events (`250 kB/s` `35 m` Bluetooth; `10 MB/s` `1,000 m` tram backbone).
+3. **Energy Step (`EnergyModel.java`):** Deducts idle radio scanning (`0.05 W`), device discovery (`0.02 J`), active data transfer (`0.90 W`), and—under ADTNM's **Option E1 exact physical energy patch**—physical wire energy (`3.6 uJ/byte`) for every `16 B` beacon and `4 B` ACK. Energy balances satisfy `scan + discovery + dataTx + ctrlTx == E_init - E_end` within `<= 0.000100 J`.
+4. **Routing & Reporting Step:** Calls `router.update()` (`DtnmaAgent.evaluate()` runs at `1.0 Hz`) and logs `MessageStatsReport`, `DtnmaMetricsReport`, `DtnmaAuditReport`, and `DtnmaRecoveryTimelineReport`.
+
+**Next Step:** Proceed to [`Chapter 3: Three-Layer Architecture Overview`](03_architecture_overview.md) to trace how `DtnmaAgent`, Safety Shield `S1–S4`, `M2-Mob`, and substrate adapters coordinate every tick.

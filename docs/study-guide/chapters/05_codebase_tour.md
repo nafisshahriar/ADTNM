@@ -1,116 +1,73 @@
-# Chapter 5: Codebase Tour & Developer Architecture Guide
+# Chapter 5: Codebase Tour & Developer Guide
 
-> **Audience:** Developers extending ADTNM adapters, telemetry indicators, safety rules, or report analyzers, and reviewers auditing code organization and test coverage.  
-> **Programmatic Inventory:** Regenerated cleanly in [`data/code_inventory.json`](../data/code_inventory.json) (`29` Java files = `5,660` non-comment LOC; `16` scenario/rule configs = `2,421` non-comment LOC; `1` test suite = `1,197` non-comment LOC; `9` tool files = `4,192` non-comment LOC).
-
----
-
-## 1. Repository Layout & Exact Module Inventory
-
-The ADTNM workspace sits beside its host simulator `the-one` (`..\the-one\`) and deploys into `target\` via [`install.py`](../../../install.py):
-
-| Directory | Files | Non-Comment LOC | Primary Responsibility |
-|---|---:|---:|---|
-| **`src/routing/`** | `25` `.java` | `4,131` | Core autonomic engine (`10` files, `2,319` LOC), `DtnmaRouter` + `8` mode/ablation presets (`9` files, `661` LOC), `DtnmaManagedRouter` + `4` `Managed*Router` adapters (`5` files, `1,014` LOC), and `CongestionAwareSnWRouter` (`135` LOC) |
-| **`src/report/`** | `4` `.java` | `1,529` | `DtnmaMetricsReport` (`1,036` LOC), `DtnmaRecoveryTimelineReport` (`229` LOC), `DtnmaDecisionReport` (`153` LOC), `DtnmaAuditReport` (`111` LOC) |
-| **`scenarios/`** | `16` `.txt` | `2,421` | Smoke (`scenario_dtnma.txt`), defaults (`dtnma_params_default.txt`), local `SRL` rules (`rules_vdtn.txt`), `9` confirmatory `mob_*.txt` scenarios, and `4` isolated sensitivity `sens_*.txt` sweeps |
-| **`tests/`** | `1` `.java` | `1,197` | [`DtnmaUnitTests.java`](../../../tests/DtnmaUnitTests.java): `17` test methods executing `21` assertions (`Results: 21 passed, 0 failed.`) |
-| **`tools/`** | `9` files | `4,192` | `validate_mobility_scenarios.py`, `run_mobility_campaign.py`, `run_sensitivity_exploratory.py`, `parallel_batch_runner.py`, `analyze_mobility_campaign.py`, `build_publication_package.py`, `plot_mobility_figures.py`, `plot_publication_figures.py`, `README.md` |
-| **Root & CI** | `.md`, `.yml`, `install.*` | `—` | [`README.md`](../../../README.md), [`LICENSE`](../../../LICENSE), [`CLAIMS_LEDGER.md`](../../../CLAIMS_LEDGER.md), [`SEED_ROLES.md`](../../../SEED_ROLES.md), [`CONTRIBUTING.md`](../../../CONTRIBUTING.md), [`install.py`](../../../install.py), [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) |
-
-### Complete Java Source File Breakdown
-
-- **Core Autonomic Engine (`src/routing/`, `10` files):**
-  - `DtnmaAgent.java` (`956` LOC): Orchestrates `M2_MOBILITY_AWARE`, `M2_AUTONOMIC_SRL`, `M1_REMOTE_ONLY`, `M0_STATIC`, ACK cache/pruning, `16 B` beacon exchange, backpressure gating, byte-budget check, and audit logging.
-  - `EddTelemetrySampler.java` (`358` LOC): Maintains all `15` `EDD_*` metrics including EWMA queue drift, speed, energy drain/TTD, contact duration, effective ICT, encounter rate, and neighbor queue gradients.
-  - `DtnmaConfig.java` (`275` LOC): Loads `26` typed configuration parameters (defaults -> `configFile` -> `DtnmaRouter.*` -> `Group.*` -> safety clamping).
-  - `DtnmaSafetyShield.java` (`203` LOC): Computes `8`-bit `S1–S4` admissibility masks, rule sanitization, and down-clamping with `P0` liveness guarantee.
-  - `DtnmaRuleParser.java` (`125` LOC), `PredicateExpression.java` (`121` LOC), `ControlAction.java` (`90` LOC), `StateBasedRule.java` (`61` LOC): Plain-text `RULE / IF / THEN` AST parser and evaluator.
-  - `DtnmaPolicyProfile.java` (`71` LOC) & `DtnmaContactBeacon.java` (`59` LOC): `8` immutable control profiles (`P0..P7`) and `16 B` contact beacon container.
-- **Standalone Routers & Mode Presets (`src/routing/`, `10` files):**
-  - `DtnmaRouter.java` (`518` LOC): Spray-and-Wait-based router exposing `4`-tier forwarding buckets and `DtnmaAgent` integration.
-  - `DtnmaM2MobRouter.java` (`17`), `DtnmaM2MobEnergyOnlyRouter.java` (`15`), `DtnmaM2MobBufferOnlyRouter.java` (`15`), `DtnmaM2MobReplicaOnlyRouter.java` (`15`), `DtnmaM2SrlRouter.java` (`17`), `DtnmaM1RemoteRouter.java` (`17`), `DtnmaM0eEnergy25Router.java` (`32`), `DtnmaM0bStaticRouter.java` (`17`).
-  - `CongestionAwareSnWRouter.java` (`135` LOC): Non-DTNMA congestion- and energy-aware Spray-and-Wait baseline.
-- **Substrate Adaptation Interfaces (`src/routing/`, `5` files):**
-  - `DtnmaManagedRouter.java` (`31` LOC), `ManagedSprayAndWaitRouter.java` (`233` LOC), `ManagedProphetV2Router.java` (`244` LOC), `ManagedMaxPropRouter.java` (`305` LOC), `ManagedEpidemicRouter.java` (`201` LOC; mean adapter = `245.8` non-comment LOC).
+> **Scope:** Complete architectural map of the `ADTNM` repository (`111` files total: `44` Java classes in `src/` totaling `6,794` non-comment LOC, `30` `DtnmaConfig` keys, `31` `.txt` scenarios/rule sets, `14` Python automation/analysis scripts in `tools/`, and `24` test methods / `30` assertions in `tests/DtnmaUnitTests.java`), generated from [`code_inventory.json`](../data/code_inventory.json).
 
 ---
 
-## 2. Boot-to-Decision Execution Lifecycle Inside The ONE
+## 1. Zero-Cycle Dependency DAG (`Figure 13`)
 
-Every simulation instantiates one prototype router per host group via `Settings` reflection, cloning per-node state via `replicate()`:
+ADTNM strictly avoids circular dependencies across four structural tiers inside `package routing` and `package report`:
 
-```
-DTNSim.main -> SimScenario parses dtnma_params_default.txt + scenario.txt
-  -> Host group calls router.replicate() -> constructs DtnmaRouter or Managed*Router(prototype)
-     -> loads DtnmaConfig (26 keys) & compiles rulesFile via DtnmaRuleParser
-  -> Loop every dt_tick (0.1 s or 0.5 s) until endTime:
-     1. World moves nodes -> NetworkInterface opens/closes Connection -> changedConnection(con)
-        -> DtnmaAgent.onChangedConnection(con)
-           -> updates contact duration, ICT, & encounter rate EDDs
-           -> exchanges 16 B DtnmaContactBeacon (densityAdaptiveBeacons refresh scaling)
-           -> exchanges <= 32 ACK IDs (4 B each) -> promotes delivered CRIT_ replicas
-     2. Router.update() calls DtnmaAgent.onBeforeUpdate(now):
-        -> If now - lastEval >= autonomyEvalInterval (1.0 s):
-           a. EddTelemetrySampler samples 15 EDDs (queue, energy/TTD, density, speed, ICT, duration)
-           b. M2_MOBILITY_AWARE evaluates closed-form cascade [or M2_AUTONOMIC_SRL scans StateBasedRules]
-           c. DtnmaSafetyShield enforces S1..S4 + Liveness mask[0]=true -> ACTIVE profile (P0..P7)
-           d. Applies L_i, bpRatio, ingressMode, backpressureEnabled to router hooks
-           e. Logs 21-col ARI decision row to DtnmaAuditReport listeners
-        -> substrate update() executes forwarding filtered by:
-           - critical-first scheduling (CRIT_ -> CTRL_ -> BULK_)
-           - allowNonDirectBulkForward(m, peer) backpressure guard
-           - dynamic Tier 3 copy quota clamping (SprayAndWait / ManagedSprayAndWaitRouter)
-     3. Incoming transfer checks: DtnmaAgent.evaluateCheckReceiving -> ByteBudget + Ingress
-     4. Buffer full eviction: DtnmaAgent.selectNextMessageToRemove -> ACK-first critical-safe scan
-  -> End of run: Reports flush MessageStatsReport, DtnmaMetricsReport, DtnmaAuditReport, Timeline
-```
-
----
-
-## 3. Core Dependency DAG & Zero Circular Imports
-
-- **Strict Acyclic Layering:**
-  `DtnmaConfig` & `ControlAction` & `DtnmaPolicyProfile` & `DtnmaContactBeacon` -> `PredicateExpression` -> `StateBasedRule` -> `DtnmaRuleParser` -> `DtnmaSafetyShield` & `EddTelemetrySampler` -> `DtnmaAgent` <-> `DtnmaManagedRouter` -> `Managed*Router` / `DtnmaRouter` -> `src/report/*`.
-- **Two Clean Router Hierarchies:**
-  - `DtnmaRouter` (`src/routing/DtnmaRouter.java`): Direct Spray-and-Wait-based router subclassed by mode and ablation presets (`DtnmaM2Mob*Router`, `DtnmaM2SrlRouter`, `DtnmaM1RemoteRouter`, `DtnmaM0eEnergy25Router`, `DtnmaM0bStaticRouter`).
-  - `Managed*Router`: Wraps stock ONE protocols (`SprayAndWaitRouter`, `ProphetV2Router`, `MaxPropRouter`, `EpidemicRouter`) via `DtnmaManagedRouter` delegation.
+1. **Tier 0 (Value Objects & Configuration):** `DtnmaConfig` (`291` LOC, `30` parameters), `ControlAction` (`90` LOC), `DtnmaPolicyProfile` (`71` LOC, `P0–P7`), `DtnmaContactBeacon` (`59` LOC, `16 B`).
+2. **Tier 1 (Telemetry, AST & Guard):** `PredicateExpression` (`121` LOC) -> `StateBasedRule` (`61` LOC) -> `DtnmaRuleParser` (`125` LOC); `EddTelemetrySampler` (`365` LOC, `15` EDDs); `DtnmaSafetyShield` (`211` LOC, `S1–S4`).
+3. **Tier 2 (Orchestration Core & Contract):** `DtnmaManagedRouter` (`31` LOC interface) <-> `DtnmaAgent` (`1,046` LOC engine), interfacing with The ONE's patched `ActiveRouter` (`getEnergyModel()`) and Option E1 `EnergyModel`.
+4. **Tier 3 (Substrates, Ablations, Baselines & Reporting):** `Managed*Router` adapters, `Managed*StaticRouter` controls, `ManagedSnW*` policy variants & 4-arm leave-one-out presets, `KFCong*` / `CongestionAwareSnWRouter` baselines, `DtnmaRouter` + legacy presets, and `4` classes in `src/report/` (`1,956` LOC).
 
 ![ADTNM Package and Class Dependency DAG](../figures/svg/fig13_codebase_dag.svg)
 
 ---
 
-## 4. Validation Suite & Automated Quality Assurance
+## 2. Exact Java Module Catalog (`44` Classes, `6,794` Non-Comment LOC)
 
-ADTNM enforces four complementary validation layers before and after running simulations:
+### Core Management & Telemetry Plane (`src/routing/`)
 
-1. **Java Unit Test Suite (`tests/DtnmaUnitTests.java` -> `21 passed, 0 failed.`):**
-   - `test1SafetyShieldInvariantsAndLiveness`: Verifies `S1–S4` bitmask clamping and unconditional `P0` liveness.
-   - `test5BeaconQuantizationAndWireSizes`: Asserts exact `BEACON_SIZE_BYTES == 16` and `ACK_ID_BYTES == 4`.
-   - `test6BinaryTokenConservationAtRelay`: Verifies binary replica token conservation across relays and caps.
-   - `test7AllCriticalFullBufferZeroOvershoot` & `test9ProtectedFifoEvictionAndCriticalOccupancy`: Verifies `maxOvershoot` byte reservation and critical buffer safety lock.
-   - `test11..test12` & `test15..test21`: Verifies downlink `CTRL_UPDATE_*` wave adoption, `M0`/`M1`/`M2` paradigm separation, Tier `1–3` decomposition, `rules_vdtn.txt` catch-all release, nominal backpressure, and `ACK`-eviction separation.
-   - `test13ComposedStockRoutersProtection` & `test26CrossSubstrateMobAndAblationPresets`: Verifies `Managed{SprayAndWait,ProphetV2,MaxProp,Epidemic}Router` critical protection and ablation presets.
-   - `test23..test25` & `test27`: Verifies first-class mobility EDDs (`EDD_CONTACT_DURATION_MEAN`, `EDD_INTER_CONTACT_TIME`, `EDD_ENCOUNTER_RATE`, `EDD_ENERGY_TTD_RATIO`), closed-form `M2_MOBILITY_AWARE` & `ENERGY_ONLY`/`BUFFER_ONLY`/`REPLICA_ONLY` ablations, `DtnmaMetricsReport` overhead metrics (`shield_decisions_total`, `control_bytes_total`), and `CongestionAwareSnWRouter`.
-2. **Pre-Run Scenario & Smoke Validator (`tools/validate_mobility_scenarios.py --smoke`):**
-   - Verifies router/seed array coprimality, resolves every `mapFile`, `rulesFile`, and `configFile`, checks host group index bounds, and executes a headless `10 s` ONE smoke simulation on every `mob_*.txt` (`9/9 [PASS]`) and `sens_*.txt` (`4/4 ok=True`) scenario.
-3. **1-Hour Smoke Benchmark & `ARI` Provenance (`scenarios/scenario_dtnma.txt`):**
-   - Runs headless `DTNSim -b 1` end-to-end, confirming `DtnmaMetricsReport` emits `shield_decisions_total:` and `DtnmaAuditReport` emits `traceable_ari_ratio: 1.0000`.
-4. **Continuous Integration & Campaign Integrity Checks:**
-   - GitHub Actions (`.github/workflows/ci.yml`) deploys into a fresh clone of `the-one`, compiles all sources, runs `DtnmaUnitTests`, and asserts `scenario_dtnma.txt` `ARI` + `DtnmaMetricsReport` integrity on every push/PR to `main`.
-   - Dataset validation on the full campaign verified `1,216/1,216` confirmatory runs (`4,864` files) + `176/176` exploratory runs (`704` files), `0` zero-size files, `0` duplicate `(stage, router, seed)` keys, and `2,432/2,432` SHA-256 manifest matches.
+| Class | Total Lines | Non-Comment LOC | Architectural Responsibility |
+|---|---:|---:|---|
+| `DtnmaAgent.java` | `1,229` | `1,046` | Core `1 Hz` coordinator (`M2-Mob` / `SRL` / overlay), 5-tier eviction lock, `4 B` ACK LRU, peer bulk backpressure, atomic snapshots |
+| `DtnmaRouter.java` | `635` | `518` | Standalone reference router + `sortCriticalFirst()`, `isCriticalMessage()`, `computeReservedIncomingBytes()` helpers |
+| `EddTelemetrySampler.java` | `471` | `365` | `15` standardized EDDs with EWMA drift/speed/drain, contact lifecycle (`durMean`, `ictEff`, `encRate`), `Energy-TTD`, RAM estimator |
+| `DtnmaConfig.java` | `353` | `291` | Precedence-ordered config (`defaults -> configFile -> DtnmaRouter.* -> Group.*`), `30` keys across `M0..M2-Mob` and `Tiers 1–3` |
+| `DtnmaSafetyShield.java` | `264` | `211` | `S1–S4` admissibility bitmasking, rule sanitization (`sanitizeRules()`), unconditional `P0` liveness guarantee |
+| `DtnmaRuleParser.java` / `StateBasedRule` / `PredicateExpression` / `ControlAction` | `504` | `397` | Recursive boolean predicate parser (`&&`, `||`), descending priority rule sort, typed action executors |
+| `DtnmaPolicyProfile.java` | `96` | `71` | Immutable `8`-profile intent catalog (`P0–P7`) with ARI strings, spray quotas, deltas, ingress & backpressure knobs |
+| `DtnmaContactBeacon.java` | `98` | `59` | Fixed `16 B` quantized wire telemetry payload and density-adaptive beacon refresh interval helper |
+
+### Substrate Adapters, Policy Variants & Ablations (`src/routing/`)
+
+| Family | Classes & Non-Comment LOC | Role |
+|---|---|---|
+| **Adaptive Substrates (`4`)** | `ManagedSprayAndWaitRouter` (`233`), `ManagedProphetV2Router` (`244`), `ManagedMaxPropRouter` (`305`), `ManagedEpidemicRouter` (`201`) | `M2-Mob` composition adapters (`mean = 245.8` LOC; `trackDeliveryPreds = false`; `L_crit = 6` copy parity in SnW) |
+| **Static Tier-1 Substrates (`4`)** | `ManagedSnWStaticRouter` (`20`), `ManagedProphetV2StaticRouter` (`19`), `ManagedMaxPropStaticRouter` (`19`), `ManagedEpidemicStaticRouter` (`19`) | Level-2 `M0_STATIC` (`TIER1_PROTECTION_ONLY`, `staticBackpressure = false`) controls isolating static safety from adaptive policy |
+| **SnW Policy Variants (`4`)** | `ManagedSnWSrlRouter` (`15`), `ManagedSnWEnergyOnlyRouter` (`17`), `ManagedSnWBufferOnlyRouter` (`17`), `ManagedSnWReplicaOnlyRouter` (`17`) | Slice-2 policy-clause presets evaluated at the 24h center operating point (`F3`) |
+| **SnW Leave-One-Out (`4`)** | `ManagedSnWNoShortContactCapRouter` (`18`), `ManagedSnWNoDenseClusterCapRouter` (`18`), `ManagedSnWNoPeerBackpressureRouter` (`18`), `ManagedSnWNoEnergyFloorRouter` (`18`) | Slice-2b single-mechanism disable presets isolating exact causal attribution (`F3b`) |
+| **SOTA & Literature Baselines (`4`)** | `CongestionAwareSnWRouter` (`135`), `KalmanCongestionHelper` (`179`), `KFCongSnWRouter` (`86`), `KFCongProphetV2Router` (`106`) | Non-DTNMA comparison routers (`CA-SnW` and Goudar & Batabyal-inspired 1-D Kalman congestion control) |
+| **Legacy `DtnmaRouter` Presets (`8`)** | `DtnmaM0bStatic` (`17`), `DtnmaM0eEnergy25` (`32`), `DtnmaM1Remote` (`17`), `DtnmaM2Srl` (`17`), `DtnmaM2Mob` (`17`), `DtnmaM2Mob{Energy,Buffer,Replica}Only` (`15` each) | `DtnmaRouter`-backed presets preserved for backwards reproduction of earlier 12h multi-mobility/sensitivity suites |
+
+### Observability & Reporting (`src/report/`, `1,956` Non-Comment LOC)
+- `DtnmaMetricsReport.java` (`1,416` LOC) — Primary conservation-checked KPIs (`crit_fate_err`, `bulk_fate_err`, Option E1 energy parts, 5-axis cost, CPU histogram, event cohorts).
+- `DtnmaRecoveryTimelineReport.java` (`276` LOC) — Unsmoothed `300 s` fleet health, survival, energy, and `MeanBufferOcc` curves.
+- `DtnmaDecisionReport.java` (`153` LOC) — High-level per-run summary (`Delivered`, `Dropped`, shield totals).
+- `DtnmaAuditReport.java` (`111` LOC) — `21`-column deterministic `ARI` provenance trace (`traceable_ari_ratio: 1.0000`).
 
 ---
 
-## 5. Safe Extension Recipes (`How Do I Extend ADTNM?`)
+## 3. Base Simulator Patching & Deployment (`install.py`)
 
-### Recipe A: Add a New `SRL` Policy Without Recompiling Java
-1. Author `RULE: ARI://DTNMA/SRL/... | PRIORITY: <int> | DESC: ...`, `IF: ...`, and `THEN: CTRL_SET_*` blocks using valid `EDD_*` names (`appendix_c_reference_tables.md`).
-2. Include a low-priority catch-all recovery rule (`PRIORITY: 10`, e.g., `IF: (EDD_QUEUE_RATIO >= 0.0)`) so nodes release throttling promptly when congestion subsides.
-3. Set `DtnmaRouter.managementMode = M2_AUTONOMIC_SRL` and point `Group.rulesFile` / `DtnmaRouter.rulesFile` to your file, then verify `traceable_ari_ratio: 1.0000` in `DtnmaAuditReport.txt`.
+`install.py` deploys `ADTNM` cleanly into a sibling `the-one` tree (`python install.py --one-dir ..\the-one`), compiles `src/routing/*.java`, `src/routing/util/*.java`, and `src/report/*.java`, and applies idempotent patches to 5 base ONE classes:
+- **`ActiveRouter.java`:** Promotes `private EnergyModel energy` -> `protected`, and adds `public EnergyModel getEnergyModel()`.
+- **`util/EnergyModel.java`:** Adds Option E1 accumulators (`initialEnergyCaptured`, `scanEnergySpent`, `discoveryEnergySpent`, `dataTxEnergySpent`, `ctrlTxEnergySpent`), `reduceEnergyActual()`, `reduceControlEnergy()`, and exact getters.
+- **`ProphetRouter.java` / `ProphetV2Router.java` / `MaxPropRouter.java`:** Opens subclass visibility (`getDeliveryPreds()`, `tryOtherMessages()`, `ackedMessageIds`, `sentMessages`, `MaxPropComparator`, `MaxPropTupleComparator`) so adapters wrap native algorithms without copying them.
 
-### Recipe B: Wrap Another Stock ONE Router
-1. Subclass `StockOneRouter implements DtnmaManagedRouter`.
-2. Instantiate `private final DtnmaAgent agent` in both constructor and copy constructor (normalizing `initialEnergy`, defaulting to `1.0` when mains-powered).
-3. Implement all getters and setters in `DtnmaManagedRouter.java:1-46`, delegating `update()`, `createNewMessage()`, `checkReceiving()`, `makeRoomForMessage()`, and `changedConnection()`, while sorting `CRIT_`/`CTRL_` tuples ahead of bulk relays.
-4. Run `DtnmaUnitTests` and `validate_mobility_scenarios.py --smoke`.
+---
+
+## 4. `suite24h` Scenario & Tooling Pipeline (`tools/` & `tests/`)
+
+- **Verification (`tests/DtnmaUnitTests.java`):** `24` test methods (`30` `check()` assertions), verifying `S1–S4` safety masks, `16 B` beacons, binary token conservation, `0` buffer overshoot, `L_crit = 6` copy parity, Option E1 energy conservation, `4`-arm leave-one-out presets, and `KFCong` baselines (`Results: 24 passed, 0 failed.`).
+- **24-Hour Suite Pipeline (`tools/`):** `generate_suite24h_scenarios.py` -> `run_suite24h_campaign.py` (orchestrating `parallel_batch_runner.py` with `--resume`) -> `audit_suite24h_smoke.py` -> `extract_suite24h_audit_summaries.py` -> `build_suite24h_package.py` (`7` Holm families, `202` tests) -> `plot_suite24h_figures.py` (`6` figures).
+
+---
+
+## 5. How to Extend ADTNM Safely
+
+1. **Add a New Substrate Adapter:** Extend your stock ONE router, implement [`DtnmaManagedRouter`](../../../src/routing/DtnmaManagedRouter.java), initialize `DtnmaAgent` with `eddSampler.setTrackDeliveryPreds(false)` and `Tier1/3` config, hook `checkReceiving()`, `getNextMessageToRemove()`, `tryOtherMessages()` (via `DtnmaRouter.sortCriticalFirst()` + `agent.allowNonDirectBulkForward()`), and `changedConnection()`/`transferDone()`.
+2. **Add a New Leave-One-Out Mechanism Flag:** Add a boolean field inside [`DtnmaConfig.java`](../../../src/routing/DtnmaConfig.java) (copied in copy constructor and parsed in `loadFromSettings`), gate the target branch inside `DtnmaAgent` or `DtnmaSafetyShield`, create a thin `ManagedSnWNo<Flag>Router` preset, and add a unit test in `DtnmaUnitTests.java`.

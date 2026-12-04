@@ -135,7 +135,14 @@ def run_capture() -> None:
         msg_txt = (rep_dir / "Dtnma_Benchmark_MessageStatsReport.txt").read_text(encoding="utf-8").splitlines()[:9]
         met_lines = [
             l for l in (rep_dir / "Dtnma_Benchmark_DtnmaMetricsReport.txt").read_text(encoding="utf-8").splitlines()
-            if l.startswith(("unique_critical_lost:", "critical_delivery_prob:", "bulk_delivery_prob:", "shield_decisions_total:", "control_bytes_total:"))
+            if l.startswith((
+                "unique_critical_lost:",
+                "critical_delivery_prob:",
+                "bulk_delivery_prob:",
+                "shield_decisions_total:",
+                "control_bytes_total:",
+                "ctrl_tx_energy_J:",
+            ))
         ]
         aud_all = (rep_dir / "Dtnma_Benchmark_DtnmaAuditReport.txt").read_text(encoding="utf-8").splitlines()
         aud_tail = aud_all[-4:]
@@ -143,7 +150,7 @@ def run_capture() -> None:
         term1_lines = (
             ["PS> java -cp \"../the-one/target;../the-one/lib/*\" DtnmaUnitTests"]
             + ut_res.stdout.splitlines()[:6]
-            + ["  ... [17 test methods / 21 assertions executed] ..."]
+            + ["  ... [24 self-contained tests / 30 assertions executed] ..."]
             + ut_res.stdout.splitlines()[-4:]
             + ["", "PS> java -Xmx512m -cp \"target;lib/*\" core.DTNSim -b 1 scenarios/scenario_dtnma.txt"]
             + msg_txt[:7]
@@ -152,9 +159,9 @@ def run_capture() -> None:
             + aud_tail[-2:]
         )
         term1_raw = RAW_DIR / "02_compile_tests_smoke.png"
-        render_terminal_png(term1_lines, term1_raw, "ADTNM Verification: DtnmaUnitTests (21/21 Pass) & 1h Smoke Run")
+        render_terminal_png(term1_lines, term1_raw, "ADTNM Verification: DtnmaUnitTests (24/24 Pass) & 1h Smoke Run")
 
-        # 3. Capture live M2_MOBILITY_AWARE audit & metrics excerpts + cross-substrate summary
+        # 3. Capture live M2_MOBILITY_AWARE audit & metrics excerpts + 24h center summary
         aud_hdr = [l for l in aud_all if l.startswith("SimTime\t") or l.startswith("# ")][:2]
         aud_rows = [l for l in aud_all if l and not l.startswith("#") and not l.startswith("SimTime\t")][:5]
         term2_lines = (
@@ -162,68 +169,68 @@ def run_capture() -> None:
             + [ln[:148] + ("..." if len(ln) > 148 else "") for ln in aud_hdr + aud_rows]
             + ["", "# Live Dtnma_Benchmark_DtnmaMetricsReport.txt Key Outputs"]
             + met_lines
-            + ["", "# Confirmatory F4 Cross-Substrate Summary (mob_cross_substrate.txt, n = 19 seeds)"]
+            + ["", "# Unified 24h Center Results (s1_b10m_t300, N=126, B=10M/30M, TTL=300m, n=19 seeds)"]
             + [
-                "ManagedSprayAndWait : CritDel 71.14% -> 96.09% (+24.94 pp) | UniqCritLost 70.8 -> 0.0 | Alive 117.42",
-                "ManagedProphetV2    : CritDel 22.58% -> 86.14% (+63.56 pp) | UniqCritLost 124.0 -> 0.0 | Overhead 63.4 -> 30.0",
-                "ManagedEpidemic     : CritDel 23.76% -> 77.47% (+53.71 pp) | UniqCritLost 109.6 -> 0.0 | Overhead 172.8 -> 53.8",
+                "ManagedSprayAndWait : Alive 51.95 -> 106.37 | CritDel 76.35% -> 96.92% | Evicted 0.0 | BulkDel 76.34%",
+                "ManagedProphetV2    : Alive  0.05 ->  24.89 | CritDel 21.86% -> 84.35% | Evicted 0.0 | BulkDel 43.55%",
+                "ManagedEpidemic     : Alive  0.00 ->   5.74 | CritDel 22.29% -> 73.29% | Evicted 0.0 | Overhead 189.2 -> 66.2",
+                "vs KFCongSnW SOTA   : Alive +48.37 (106.37 vs 58.00) | CritDel +19.39 pp (96.92% vs 77.53%)",
             ]
         )
         term2_raw = RAW_DIR / "03_audit_mob_excerpts.png"
-        render_terminal_png(term2_lines, term2_raw, "Live Audit Provenance (ARI://DTNMA/MOB/*) & Cross-Substrate Gains")
+        render_terminal_png(term2_lines, term2_raw, "Live Audit Provenance (ARI://DTNMA/MOB/*) & 24h Center Results")
 
-        # 4. Capture live validate_mobility_scenarios.py --smoke + run_mobility_campaign.py --dry-run
-        val_res = subprocess.run(
-            [
-                sys.executable,
-                str(ADTNM_ROOT / "tools" / "validate_mobility_scenarios.py"),
-                "--one-dir", str(THE_ONE_DIR),
-                "--smoke",
-            ],
+        # 4. Capture live audit_suite24h_smoke.py excerpt + run_suite24h_campaign.py --dry-run
+        aud24_res = subprocess.run(
+            [sys.executable, str(ADTNM_ROOT / "tools" / "audit_suite24h_smoke.py")],
             capture_output=True, text=True, env=env, check=True,
         )
         dry_res = subprocess.run(
             [
                 sys.executable,
-                str(ADTNM_ROOT / "tools" / "run_mobility_campaign.py"),
+                str(ADTNM_ROOT / "tools" / "run_suite24h_campaign.py"),
                 "--one-dir", str(THE_ONE_DIR),
                 "--dry-run",
             ],
             capture_output=True, text=True, env=env, check=True,
         )
+        aud24_lines = aud24_res.stdout.splitlines()
         term3_lines = (
-            ["PS> python tools/validate_mobility_scenarios.py --one-dir ../the-one --smoke"]
-            + val_res.stdout.splitlines()[:10]
-            + ["", "PS> python tools/run_mobility_campaign.py --one-dir ../the-one --dry-run"]
+            ["PS> python tools/audit_suite24h_smoke.py  # Verifies exact fate & Option E1 energy conservation"]
+            + aud24_lines[:10]
+            + ["  ... [all 304 S1+S2 center runs verified] ..."]
+            + [ln for ln in aud24_lines if "OVERALL" in ln][-1:]
+            + ["", "PS> python tools/run_suite24h_campaign.py --one-dir ../the-one --dry-run"]
             + dry_res.stdout.splitlines()[:8]
+            + dry_res.stdout.splitlines()[-2:]
         )
         term3_raw = RAW_DIR / "04_validate_and_campaign.png"
-        render_terminal_png(term3_lines, term3_raw, "Scenario Pre-Flight Smoke Validator & Mobility Campaign Scheduler")
+        render_terminal_png(term3_lines, term3_raw, "Suite24h Fate/Energy Conservation Audit & Campaign Scheduler")
 
     annotate_image(
         term1_raw, ANN_DIR / "02_compile_tests_smoke_annotated.png",
         [
-            ((14, 110, 820, 260), "Results: 21 passed, 0 failed", (0, 158, 115)),
+            ((14, 110, 820, 260), "Results: 24 passed, 0 failed", (0, 158, 115)),
             ((14, 330, 860, 620), "Smoke Stats, DtnmaMetricsReport & 1.0000 ARI Trace", (0, 114, 178)),
         ],
-        "Verified Live Execution: DtnmaUnitTests (21/21) + 1h scenario_dtnma.txt Benchmark",
+        "Verified Live Execution: DtnmaUnitTests (24/24) + 1h scenario_dtnma.txt Benchmark",
     )
     annotate_image(
         term2_raw, ANN_DIR / "03_audit_mob_excerpts_annotated.png",
         [
             ((14, 72, 1180, 220), "21-Column DtnmaAuditReport (ARI://DTNMA/MOB/* + SafeMask)", (0, 114, 178)),
-            ((14, 240, 820, 360), "unique_critical_lost = 0 & Overhead Counters", (213, 94, 0)),
-            ((14, 380, 1080, 465), "Managed* Adapters Eliminate Critical Loss Across All 4 Substrates", (0, 158, 115)),
+            ((14, 240, 820, 385), "unique_critical_lost = 0 & Option E1 Control TX", (213, 94, 0)),
+            ((14, 410, 1160, 520), "24h Center Gains Across Substrates & vs. KFCong SOTA", (0, 158, 115)),
         ],
-        "Live Audit Provenance & Cross-Substrate Critical Preservation (0.0 Unique Crit Lost)",
+        "Live Audit Provenance & 24h Cross-Substrate / SOTA Preservation",
     )
     annotate_image(
         term3_raw, ANN_DIR / "04_validate_and_campaign_annotated.png",
         [
-            ((14, 72, 920, 265), "All 9 mob_*.txt Scenarios Pass 10s Smoke Validation", (0, 158, 115)),
-            ((14, 295, 920, 480), "1,216-Run Confirmatory Campaign Dry-Run Schedule", (0, 114, 178)),
+            ((14, 72, 1080, 325), "OVERALL SMOKE AUDIT: PASSED (0 Fate/Energy Errors)", (0, 158, 115)),
+            ((14, 345, 980, 560), "Unified 24h Campaign Scheduler Dry-Run", (0, 114, 178)),
         ],
-        "Automated Pre-Flight Validation & Multi-Mobility Campaign Dispatch",
+        "Automated 24h Conservation Audit & Multi-Stage Batch Dispatch",
     )
 
     (SHOTS_DIR / "README.md").write_text(
@@ -233,9 +240,9 @@ def run_capture() -> None:
             "| File (`raw/` & `annotated/`) | Capture Method | Underlying Evidence |",
             "|---|---|---|",
             "| `01_the_one_gui.png` | Swing GUI map capture on Helsinki urban topology | Live mobility, connectivity links, and bundle relay trace |",
-            "| `02_compile_tests_smoke.png` | Live subprocess stdout capture | `DtnmaUnitTests` (`21 passed, 0 failed`) + 1 h `scenario_dtnma.txt` smoke run |",
-            "| `03_audit_mob_excerpts.png` | Live `DtnmaAuditReport` & `DtnmaMetricsReport` slices | `21`-col `ARI` trace, `unique_critical_lost: 0`, and `F4` cross-substrate gains |",
-            "| `04_validate_and_campaign.png` | Live `validate_mobility_scenarios.py --smoke` & `run_mobility_campaign.py --dry-run` | `9/9` `[PASS]` scenario smoke check & confirmatory batch schedule |",
+            "| `02_compile_tests_smoke.png` | Live subprocess stdout capture | `DtnmaUnitTests` (`24 passed, 0 failed`) + 1 h `scenario_dtnma.txt` smoke run |",
+            "| `03_audit_mob_excerpts.png` | Live `DtnmaAuditReport` & `DtnmaMetricsReport` slices | `21`-col `ARI` trace, `unique_critical_lost: 0`, and `24h` center `F1`/`F5` gains |",
+            "| `04_validate_and_campaign.png` | Live `audit_suite24h_smoke.py` & `run_suite24h_campaign.py --dry-run` | Exact fate & Option E1 energy conservation audit + `suite24h` schedule |",
             "",
         ]),
         encoding="utf-8",

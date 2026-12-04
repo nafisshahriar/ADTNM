@@ -84,13 +84,19 @@ public class EddTelemetrySampler {
     private boolean hadInterContactGap = false;
     private double cachedScenarioEndTime = -1.0;
 
-    // PRoPHET Delivery Predictability Table
+    // PRoPHET Delivery Predictability Table (opt-in; only needed by legacy DtnmaRouter Focus phase)
+    private final boolean trackDeliveryPreds;
     private Map<DTNHost, Double> preds;
     private double lastAgeUpdate = 0.0;
 
     public EddTelemetrySampler(DTNHost host, DtnmaManagedRouter router) {
+        this(host, router, (router == null || router instanceof DtnmaRouter));
+    }
+
+    public EddTelemetrySampler(DTNHost host, DtnmaManagedRouter router, boolean trackDeliveryPreds) {
         this.host = host;
         this.router = router;
+        this.trackDeliveryPreds = trackDeliveryPreds;
         this.contactTimestamps = new HashMap<Integer, Double>();
         this.activeContactStarts = new HashMap<Integer, Double>();
         this.recentEncounterStarts = new ArrayList<Double>();
@@ -134,8 +140,10 @@ public class EddTelemetrySampler {
                 }
             }
             this.lastAnyContactTime = now;
-            updateDeliveryPredFor(peer);
-            updateTransitivePreds(peer);
+            if (this.trackDeliveryPreds) {
+                updateDeliveryPredFor(peer);
+                updateTransitivePreds(peer);
+            }
         }
     }
 

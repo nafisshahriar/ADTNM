@@ -42,7 +42,8 @@ jobs:
       - name: Compile & Run ADTNM Java Unit Tests
         run: |
           javac -cp "../the-one/target:../the-one/lib/ECLA.jar:../the-one/lib/DTNConsoleConnection.jar" -d ../the-one/target tests/DtnmaUnitTests.java
-          java -cp "../the-one/target:../the-one/lib/ECLA.jar:../the-one/lib/DTNConsoleConnection.jar" DtnmaUnitTests
+          java -cp "../the-one/target:../the-one/lib/ECLA.jar:../the-one/lib/DTNConsoleConnection.jar" DtnmaUnitTests | tee unit_tests.log
+          grep -q "24 passed, 0 failed" unit_tests.log
 
       - name: Run 1-Hour DTNMA Smoke Benchmark & Verify ARI Audit Trace
         run: |
