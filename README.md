@@ -34,7 +34,21 @@ In disconnected urban vehicular/pedestrian DTNs (`35 m` radios, `6–15 s` stree
 2. **Layer 2 — ADTNM Management Core (`DtnmaAgent` & `DtnmaSafetyShield`):** Executes critical eviction locks, emergency creation reclamation, critical-first transfer priority, `4 B` delayed-ACK duplicate pruning, `16 B` quantized peer contact beacons, deterministic `S1–S4` safety bitmasking, Option E1 exact physical energy accounting (`EnergyModel.java`), and mutually exclusive 6-way message-fate accounting (`DtnmaMetricsReport.java`).
 3. **Layer 3 — Closed-Form Mobility-Aware Policy (`M2-Mob`):** Maps local `15`-feature telemetry (including queue drift, battery time-to-depletion, contact duration, and inter-contact time) onto discrete management intents (`P0–P7`) with `100%` traceable `ARI` audit records.
 
-![ADTNM Layered Autonomic Management Architecture](docs/study-guide/figures/svg/fig01_architecture_overview.svg)
+```mermaid
+flowchart TB
+    L3["Layer 3: Policy Coordinator (M2-Mob / SRL)<br/>15 EDDs (1 Hz) -> Discrete P0..P7 Intents + 100% ARI Trace"]
+    L2["Layer 2: Management Core & Shield (DtnmaAgent + DtnmaSafetyShield)<br/>S1-S4 Safety Mask | 16 B Beacons | 4 B ACK Pruning | Critical Reserve"]
+    L1["Layer 1: Protocol Adapters (DtnmaManagedRouter)<br/>ManagedSprayAndWait | ManagedProphetV2 | ManagedMaxProp | ManagedEpidemic"]
+    S["The ONE Forwarding Substrates & Physical Energy<br/>Native Routing Tables Unchanged + Option E1 EnergyModel"]
+    R["Observability & Audit Reports<br/>DtnmaMetricsReport | DtnmaAuditReport | DtnmaRecoveryTimelineReport"]
+
+    S <-->|"Bundle / Contact Hooks"| L1
+    L1 -->|"Local EDD Telemetry"| L2
+    L2 --> L3
+    L3 -->|"Candidate P0..P7"| L2
+    L2 -->|"Enforced L, ing, bp Guards"| L1
+    L2 -->|"Snapshots & Energy/Fate Accounting"| R
+```
 
 ### Step-by-Step: What Happens When Two Nodes Meet
 
@@ -113,6 +127,9 @@ Expected output: `Results: 24 passed, 0 failed.` (covering `S1–S4` safety inva
 # Dry-run all 13 main suite stages (plus standalone s2b_mech_ablation and s5_sota_baseline)
 python tools\run_suite24h_campaign.py --one-dir ..\the-one --dry-run
 
+# Or run any individual suite stage in parallel across low-priority JVMs (from ..\the-one)
+python parallel_batch_runner.py --scenario scenarios\suite24h\s1_b10m_t300.txt --workers 6 --mem 2048M --resume
+
 # Verify exact unique-message fate & Option E1 energy conservation on center runs
 python tools\audit_suite24h_smoke.py
 
@@ -121,7 +138,10 @@ python tools\build_suite24h_package.py
 python tools\plot_suite24h_figures.py
 ```
 
-### 3. 1-Hour Quick Benchmark (`scenario_dtnma.txt`)
+### 3. Reproducing on a Custom City `.wkt` Map or Running the 1-Hour Smoke Check
+
+- **Custom City `.wkt` Maps:** Export a connected road graph in projected **meters** (`LINESTRING (...)`), set `MovementModel.worldSize` $\ge$ bounding box, point `MapBasedMovement.mapFile1` (and `Group4..6` transit routes or `ShortestPathMapBasedMovement` with `okMaps = 1`) in a scenario copy, smoke-test for `600 s`, and execute via `parallel_batch_runner.py`. See the complete walkthrough in [`docs/SIMULATION_GUIDE.md`](docs/SIMULATION_GUIDE.md) and [`docs/PARALLEL_BATCH_RUNNER.md`](docs/PARALLEL_BATCH_RUNNER.md).
+- **1-Hour Smoke Benchmark (`scenario_dtnma.txt`):**
 
 ```powershell
 Push-Location ..\the-one
@@ -166,12 +186,14 @@ Controller defaults, Shield bounds, and mobility parameters (`mobHorizonSec`, `m
 | [`tests/`](tests/) | `24`-test Java verification suite ([`DtnmaUnitTests.java`](tests/DtnmaUnitTests.java)) |
 | [`tools/`](tools/) | Scenario generators, auditors, batch runners, Holm-Bonferroni packagers, and figure plotters ([`tools/README.md`](tools/README.md)) |
 | [`figures/`](figures/) | Rendered 24-hour publication figures (`fig1_three_level_decomposition.png`..`fig6_mechanism_ablation_attribution.png`) |
-| [`docs/`](docs/) | [`ARCHITECTURE_AND_MECHANISM_SPEC.md`](docs/ARCHITECTURE_AND_MECHANISM_SPEC.md) and complete zero-background-to-researcher **[Study Guide (`docs/study-guide/`)](docs/study-guide/index.md)** |
+| [`docs/`](docs/) | [`ARCHITECTURE_AND_MECHANISM_SPEC.md`](docs/ARCHITECTURE_AND_MECHANISM_SPEC.md), [`SIMULATION_GUIDE.md`](docs/SIMULATION_GUIDE.md), [`PARALLEL_BATCH_RUNNER.md`](docs/PARALLEL_BATCH_RUNNER.md), and complete zero-background-to-researcher **[Study Guide (`docs/study-guide/`)](docs/study-guide/index.md)** |
 
 ---
 
 ## Documentation & Study Guide
 
+- **[Simulation & Custom City Guide](docs/SIMULATION_GUIDE.md)** — Fresh-clone setup, ONE sweep execution, why Kalman (`s5_sota_baseline`) runs fast, and reproducing the 24-hour suite on custom city `.wkt` maps.
+- **[Parallel Batch Runner Reference](docs/PARALLEL_BATCH_RUNNER.md)** — Internals, coprime sweep guard, `--resume`/`--dry-run`, polite JVM scheduling, and zero-orphan cleanup for `tools/parallel_batch_runner.py`.
 - **[Architecture & Causal Mechanism Spec](docs/ARCHITECTURE_AND_MECHANISM_SPEC.md)** — Authoritative technical reference for the 24-hour baseline.
 - **[Comprehensive Study Guide (Index)](docs/study-guide/index.md)** — Zero-background DTN primer, `24`-mechanism encyclopedia (`04a`–`04d`), codebase tour, complete 24-hour empirical findings (`06_evaluation_and_results.md`), tutorials, worked examples, RFC alignment, glossary, and reference tables.
 - **Prebuilt Offline Readers:** [`ADTNM_Study_Guide.html`](docs/study-guide/build/ADTNM_Study_Guide.html) | [`ADTNM_Study_Guide.pdf`](docs/study-guide/build/ADTNM_Study_Guide.pdf) | [`ADTNM_Executive_Summary.pdf`](docs/study-guide/build/ADTNM_Executive_Summary.pdf) | [`ADTNM_One_Page_Cheatsheet.pdf`](docs/study-guide/build/ADTNM_One_Page_Cheatsheet.pdf).
